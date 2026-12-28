@@ -4,7 +4,8 @@ Filters, a "Load more" button and page numbers for the lists you already build w
 List, Table, Description List or Panel Slider with a Custom Posts or Custom Articles source. No replacement grid to
 learn. WordPress and Joomla, open source (MIT).
 
-**Status:** in development, not released yet.
+**Status:** 0.1.0, first release. Install the zip for your CMS from the
+[latest release](https://github.com/yoolab-dev/yoolab-filter-load-more-for-yootheme-pro/releases/latest).
 
 YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them; it only
 uses YOOtheme Pro's extension points and ships no YOOtheme code.
