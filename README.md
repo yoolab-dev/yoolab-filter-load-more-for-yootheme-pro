@@ -48,9 +48,13 @@ Without YOOtheme Pro active, the plugin does nothing. On Joomla, enable it after
 - **Display conditions** hide items after they are loaded, so a page can show fewer items than its number says.
 - **An article has one category** in Joomla, so several categories always mean "any of them".
 - **Sort fields** sort custom fields as text (10 comes before 9). WooCommerce's price is not supported there.
-- **Page caches** must keep addresses with different parameters apart. Most do; check yours if every page looks the same.
-- **Not supported yet:** the lists of archive pages (YOOtheme has its own pagination for them), related items, users, terms, and
-  sources of other plugins.
+- **Page caches** must keep addresses with different parameters apart. Joomla's own cache, WP Super Cache, W3 Total Cache, Cache
+  Enabler and WP Fastest Cache do. If every page of your list looks the same, look for a setting that ignores parameters.
+- **In a Joomla module:** Joomla's *progressive* caching keeps one copy of a module for all addresses. Pages with our elements
+  in a module use the *conservative* caching instead; the rest of the site is not affected.
+- **Templates, widgets and modules** work like pages: keep the list and its controls in the same layout.
+- **Not supported yet:** the archive's own list in a template (YOOtheme has its own pagination for it), related items,
+  users, terms, and sources of other plugins.
 - **Without the plugin** the list shows its first page, sorted by YOOtheme's own Order.
 
 For developers: after each change the page fires `yoolab:list` on `document`, with `detail.id` and `detail.action`

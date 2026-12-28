@@ -18,4 +18,6 @@ First version, for WordPress and Joomla. Tested with YOOtheme Pro 5.0.60 on Word
   link that somebody else gave the plugin's attributes opens like any other link. Before this, a WordPress author could
   run a script in a visitor's page that way. (Found in a review before the first release: nothing to do for a site owner.)
 - `noindex` for filtered addresses.
+- Works in YOOtheme templates, Builder widgets and Builder modules, also with Joomla's progressive caching, which would
+  otherwise show the first page of a list in a module at every address.
 - Editor labels in German, Spanish, French and Brazilian Portuguese.
