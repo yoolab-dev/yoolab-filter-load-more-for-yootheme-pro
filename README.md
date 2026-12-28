@@ -60,7 +60,7 @@ For developers: after each change the page fires `yoolab:list` on `document`, wi
 
 ```bash
 composer install
-composer check              # pint, PHPStan (PHP 8.3 floor), Pest unit tests
+composer check              # pint, PHPStan (PHP 8.3 floor), Pest and Node unit tests
 bin/build.sh all 0.0.0-dev  # zips in dist/
 ```
 

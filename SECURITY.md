@@ -18,5 +18,5 @@ unless you ask otherwise.
   from an allow-list; the name or id of a custom field is a prepared or bound value.
 - **Links** are built from the current address, always start with one slash, and are escaped.
 - **Surface:** no routes, no forms, no cookies, no outbound requests, nothing stored. `lists.js` requests only the
-  page it runs on, with other parameters, and never another address.
+  page it runs on, with this plugin's own parameters changed, and uses only an HTML answer from that path.
 - **Cost:** each controlled list adds a count query and one query per filter. Rate limits belong in front of the site.

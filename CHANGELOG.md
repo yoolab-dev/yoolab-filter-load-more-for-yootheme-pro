@@ -14,5 +14,8 @@ First version, for WordPress and Joomla. Tested with YOOtheme Pro 5.0.60 on Word
 - **List Results** element: the number of results, a text for an empty list and a link that clears the filters.
 - Two **Then by** settings below YOOtheme's Order setting of Custom Posts and Custom Articles.
 - The choices live in the address, so links can be shared, Back works and everything works without JavaScript.
+- Choices load in the background only through the plugin's own links, and only an HTML page from the same address is used. A
+  link that somebody else gave the plugin's attributes opens like any other link. (Found in a review before the first
+  release: nothing to do for a site owner.)
 - `noindex` for filtered addresses.
 - Editor labels in German, Spanish, French and Brazilian Portuguese.

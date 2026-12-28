@@ -110,6 +110,11 @@ async page => {
   await link('Load more').click();
   await page.waitForURL(/robots\.txt/);
   check('a foreign address is followed like any link', !fetched.some(url => url.includes('evil')), fetched);
+  await open('main');
+  await page.evaluate(() => { for (const a of document.querySelectorAll('a[data-yoolab-go]')) if (a.textContent === 'Load more') a.href = `${location.pathname}?rest_route=/`; });
+  await link('Load more').click();
+  await page.waitForURL(/rest_route/);
+  check('something else at the same path too', !fetched.some(url => url.includes('rest_route')), fetched);
 
   // Without a usable answer the link works like any link.
   await open('main');

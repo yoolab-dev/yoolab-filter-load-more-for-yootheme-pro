@@ -6,7 +6,7 @@ const HOLDERS = '.uk-slider-items, [uk-grid], tbody, ul, ol, dl';
 
 const here = () => location.pathname + location.search;
 const controls = (root, id) => [...root.querySelectorAll(CONTROL)].filter((el) => !id || el.dataset.yoolabList === id);
-let current = here();
+let current = '';
 /** Requests in progress, per list. */
 const running = new Map();
 
@@ -68,13 +68,29 @@ function appendItems(doc, id) {
     return items[0];
 }
 
+// The same patterns as NAME and TRACKING in src/Request.php, which builds our links.
+const OWN = /^yl_[A-Za-z][A-Za-z0-9-]{0,40}_[a-z0-9_-]{1,32}$/;
+export const TRACKING = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|srsltid|mc_[ce]id|_gl)$/;
+
+/**
+ * Is this address the current page with other choices? The path alone does not tell: "?rest_route=" or "?p=" open something else at
+ * the same path. Our links change our parameters, leave campaign parameters out and keep every other one.
+ */
+export function isOurs(to, from) {
+    const others = (url) => JSON.stringify([...url.searchParams].filter(([name]) => !OWN.test(name) && !TRACKING.test(name)));
+    return to.origin === from.origin && to.pathname === from.pathname && others(to) === others(from);
+}
+
 /** The page at an address. A newer request for the same list ends the older one. */
-async function load(url, id) {
+export async function load(url, id) {
     running.get(id)?.abort();
     const controller = new AbortController();
     running.set(id, controller);
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok || new URL(response.url).origin !== location.origin) throw new Error(`HTTP ${response.status}`);
+    const [asked, got] = [new URL(url), new URL(response.url)];
+    if (!response.ok || got.origin !== location.origin || got.pathname !== asked.pathname) throw new Error(`HTTP ${response.status}`);
+    // Anything else (JSON, a feed, a text file) can hold markup that is harmless only because browsers do not read it as a page.
+    if (!/^text\/html\s*(;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Error('not an HTML page');
     return new DOMParser().parseFromString(await response.text(), 'text/html');
 }
 
@@ -124,24 +140,31 @@ async function follow(link) {
     }
 }
 
-document.addEventListener('click', (event) => {
-    const link = event.target.closest?.(`${CONTROL} a[data-yoolab-go]`);
-    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    // Our links differ from this page in their parameters only. Any other one was written by somebody else (an author's own HTML
-    // may carry these attributes): its content must not end up in this page.
-    if (link.origin !== location.origin || link.pathname !== location.pathname) return;
-    event.preventDefault();
-    follow(link);
-});
-
-addEventListener('popstate', async () => {
-    if (here() === current || !document.querySelector(CONTROL)) return; // a jump to an anchor, or not our page
+function start() {
     current = here();
-    try {
-        const doc = await load(location.href, '');
-        for (const id of new Set(controls(document).map((el) => el.dataset.yoolabList))) replaceList(doc, id);
-        swapControls(doc);
-    } catch (error) {
-        if (error.name !== 'AbortError') location.reload();
-    }
-});
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest?.(`${CONTROL} a[data-yoolab-go]`);
+        if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        // Our links differ from this page in our parameters only. Any other one was written by somebody else (an author's own HTML
+        // may carry these attributes): its content must not end up in this page.
+        if (!URL.canParse(link.href) || !isOurs(new URL(link.href), new URL(location.href))) return;
+        event.preventDefault();
+        follow(link);
+    });
+
+    addEventListener('popstate', async () => {
+        if (here() === current || !document.querySelector(CONTROL)) return; // a jump to an anchor, or not our page
+        current = here();
+        try {
+            const doc = await load(location.href, '');
+            for (const id of new Set(controls(document).map((el) => el.dataset.yoolabList))) replaceList(doc, id);
+            swapControls(doc);
+        } catch (error) {
+            if (error.name !== 'AbortError') location.reload();
+        }
+    });
+}
+
+// Not in the unit tests, which have no page.
+if (typeof document !== 'undefined') start();

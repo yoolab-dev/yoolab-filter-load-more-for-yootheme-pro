@@ -23,10 +23,12 @@
         "fix": "taskset -c 0-7 pint",
         "analyse": "taskset -c 0-7 phpstan analyse --memory-limit=1G",
         "test": "taskset -c 0-7 pest --testsuite=Unit",
+        "test:js": "taskset -c 0-7 node --test tests/js/*.test.mjs",
         "check": [
             "@lint",
             "@analyse",
-            "@test"
+            "@test",
+            "@test:js"
         ]
     },
     "config": {
