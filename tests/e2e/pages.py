@@ -104,7 +104,13 @@ pages["lightbox"] = layout(lightbox, more(), status())
 # For editor.js: a new filter that is not set up yet, and a source on an element of its own.
 pages["editor"] = layout(flt("", id_=""), status(), lst(), {"type": "headline", "props": {"title_element": "h3"}, "source": {"query": {"name": QUERY, "arguments": {
     "limit": 4, "order": HITS, "order_direction": "DESC"} | ({} if wordpress else {"catid": ["101", "102", "103"]})}, "props": {"content": {"name": "title"}}}})
+# For browser.js: an author's own text with our attributes. WordPress' filter leaves both parts as they are; read as a page, the JSON
+# answer that holds the first one runs its script, because "alt" ends at the escaped quote.
+AUTHOR_TEXT = '<div id="evil"><p>Loaded <img src="x" alt="x onerror=window.pwned=true y"></p></div>'
 if wordpress:
+    evil = "\\&quot;evil\\&quot;"
+    pages["author"] = layout(lst(), more(), {"type": "text", "props": {"content": f'<div id="{evil}">Nothing yet</div><div data-yoolab-list="{evil}">'
+        '<a data-yoolab-go="set" data-yoolab-key="x" href="?rest_route=/wp/v2/pages&amp;slug=author-text">Read on</a></div>'}})
     pages["alphanum"] = layout(lst(limit=28, **ties, order_alphanum=True))
 else:
     pages |= {
@@ -135,10 +141,11 @@ foreach ($in['items'] as $a) {
     if ($a['rank'] !== null) { update_post_meta($id, 'rank', $a['rank']); }
 }
 wp_insert_post(['post_title' => 'Item 98 draft', 'post_status' => 'draft', 'post_category' => [$ids['club']]]);
+wp_insert_post(['post_type' => 'page', 'post_title' => 'Author text', 'post_name' => 'author-text', 'post_status' => 'publish', 'post_content' => wp_slash(wp_kses_post($in['author']))]);
 foreach ($in['pages'] as $name => $l) { $out[$name] = wp_insert_post(['post_type' => 'page', 'post_title' => $name, 'post_name' => $name, 'post_status' => 'publish', 'post_content' => wp_slash('<!-- ' . json_encode($l) . ' -->')]); }
 wp_cache_flush(); echo 'IDS', json_encode($out);
 """
-    data = base64.b64encode(json.dumps({"slug": slug, "items": items, "pages": pages, "cats": CATS, "tags": TAGS}).encode()).decode()
+    data = base64.b64encode(json.dumps({"slug": slug, "items": items, "pages": pages, "cats": CATS, "tags": TAGS, "author": AUTHOR_TEXT}).encode()).decode()
     ids_ = json.loads(dc("php", data=(code % data).encode(), user="www-data").split("IDS")[-1])
     return {name: {"page_id": id_} for name, id_ in ids_.items()}
 
