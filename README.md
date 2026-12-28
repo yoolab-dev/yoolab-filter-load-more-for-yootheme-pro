@@ -1,0 +1,72 @@
+# Yoolab Filter & Load More for YOOtheme Pro
+
+Filters, a "Load more" button and page numbers for the lists you already build with YOOtheme Pro: a Grid, Gallery,
+List, Table, Description List or Panel Slider with a Custom Posts or Custom Articles source. No replacement grid to
+learn. WordPress and Joomla, open source (MIT).
+
+**Status:** in development, not released yet.
+
+YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them; it only
+uses YOOtheme Pro's extension points and ships no YOOtheme code.
+
+Changes: [`CHANGELOG.md`](CHANGELOG.md).
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) |
+| WordPress | 6.4 |
+| Joomla | 5.4.12 or 6.2.2 |
+| PHP | 8.3 |
+
+Without YOOtheme Pro active, the plugin does nothing. On Joomla, enable it after installing
+(System → Plugins → "System - Yoolab Filter & Load More for YOOtheme Pro").
+
+## How to use it
+
+1. Give the element that shows the list an **ID** (Advanced tab), for example `events`. Letters, digits and hyphens.
+   Its items use the **Custom Posts** or **Custom Articles** source; **Quantity** is the number of items per page.
+2. Add our elements to the same page or template, above or below the list. They are in the "Yoolab" group. Enter the same
+   ID in **List ID**.
+
+| Element | What visitors get |
+|---|---|
+| **List Filter** | Choices for a category, a tag or (WordPress) another taxonomy. One at a time, or several with OR or AND. Add one per kind |
+| **Load More** | A button that adds the next items, or page numbers |
+| **List Results** | "3 of 28", a text when nothing matches, and a link that clears the filters |
+
+**Ordering by several fields:** the source has two **Then by** settings below YOOtheme's Order. They work without our elements too.
+
+## Good to know
+
+- **A visitor can narrow your list, never widen it.** The choices are added to the conditions you set in the source.
+- **Addresses:** the choices are in the address (`?yl_events_category=club&yl_events_page=2`), so a filtered list can be linked.
+  Filtered addresses are marked `noindex`; pages are not.
+- **Without JavaScript** every control is a normal link.
+- **Random order** changes once a day in a list with our elements. Otherwise items would repeat from page to page.
+- **Display conditions** hide items after they are loaded, so a page can show fewer items than its number says.
+- **An article has one category** in Joomla, so several categories always mean "any of them".
+- **Sort fields** sort custom fields as text (10 comes before 9). WooCommerce's price is not supported there.
+- **Page caches** must keep addresses with different parameters apart. Most do; check yours if every page looks the same.
+- **Not supported yet:** the lists of archive pages (YOOtheme has its own pagination for them), related items, users, terms, and
+  sources of other plugins.
+- **Without the plugin** the list shows its first page, sorted by YOOtheme's own Order.
+
+For developers: after each change the page fires `yoolab:list` on `document`, with `detail.id` and `detail.action`
+(`append` or `replace`).
+
+## Development
+
+```bash
+composer install
+composer check              # pint, PHPStan (PHP 8.3 floor), Pest unit tests
+bin/build.sh all 0.0.0-dev  # zips in dist/
+```
+
+`modules/filterloadmore` is the core without CMS calls; `-wordpress` and `-joomla` add the choices to each CMS's query;
+`build/` holds the entry files. How to run the checks against real sites: [`tests/e2e/README.md`](tests/e2e/README.md).
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

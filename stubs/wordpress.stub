@@ -1,0 +1,67 @@
+<?php
+// Signatures of the WordPress functions this plugin calls (subset; avoids a stubs dependency).
+
+function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function current_user_can(string $capability, mixed ...$args): bool {}
+function esc_html__(string $text, string $domain = 'default'): string {}
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
+function get_term_by(string $field, string|int $value, string $taxonomy = ''): WP_Term|false {}
+function is_taxonomy_viewable(string $taxonomy): bool {}
+function sanitize_title(string $title): string {}
+/**
+ * @param array<string, bool|string> $robots
+ * @return array<string, bool|string>
+ */
+function wp_robots_no_robots(array $robots): array {}
+
+class WP_Query
+{
+    /** @var array<string, mixed> */
+    public $query_vars;
+    /** @var string */
+    public $request;
+    public function get(string $query_var, mixed $default_value = ''): mixed {}
+    public function set(string $query_var, mixed $value): void {}
+    /** @param array<string, mixed> $query */
+    public function query(array $query): mixed {}
+}
+
+class WP_Post_Type
+{
+    /** @var string */
+    public $name;
+}
+
+class WP_Taxonomy
+{
+    /** @var string */
+    public $label;
+}
+
+final class WP_Term
+{
+    /** @var string */
+    public $slug;
+}
+
+class wpdb
+{
+    /** @var string */
+    public $posts;
+    /** @var string */
+    public $postmeta;
+    /** @var string */
+    public $terms;
+    /** @var string */
+    public $term_taxonomy;
+    /** @var string */
+    public $term_relationships;
+    public function get_var(string $query): ?string {}
+    public function prepare(string $query, mixed ...$args): string {}
+    /** @return list<\stdClass>|null */
+    public function get_results(string $query): ?array {}
+}
+
+/** @var wpdb $wpdb */
+$wpdb;

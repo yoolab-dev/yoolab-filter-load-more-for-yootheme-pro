@@ -1,0 +1,97 @@
+<?php
+// Signatures only, written from YOOtheme Pro 5.0.60's public API. Never copy YOOtheme code here.
+
+namespace YOOtheme;
+
+class Application
+{
+    public static function getInstance(): static {}
+
+    public function load(string $path): static {}
+}
+
+class Builder
+{
+    public function addTypePath(string $paths): static {}
+
+    public function addTransform(string $context, callable $transform, ?int $offset = null): static {}
+}
+
+interface Config
+{
+    public function get(string $key, mixed $default = null): mixed;
+
+    public function set(string $key, mixed $value): static;
+}
+
+interface Translator
+{
+    public function getLocale(): ?string;
+
+    public function addResource(string $resource, ?string $locale = null): static;
+}
+
+interface Metadata
+{
+    /** @param array<string, mixed> $attributes */
+    public function set(string $name, mixed $value, array $attributes = []): object;
+}
+
+class Path
+{
+    public static function get(string $path, ?string $base = null): string {}
+}
+
+class Str
+{
+    /** @param string|list<string> $string */
+    public static function camelCase(string|array $string, bool $upper = false): string {}
+}
+
+/**
+ * @template T of object
+ * @param class-string<T> $id
+ * @return T
+ */
+function app(string $id): object {}
+
+namespace YOOtheme\Builder;
+
+class BuilderConfig
+{
+    /** @param array<string, mixed> $values */
+    public function merge(array $values): static {}
+}
+
+class Source
+{
+    /** @param array<string, mixed>|\Closure(): array<string, mixed> $config */
+    public function queryType(array|\Closure $config): void {}
+
+    /** @param array<string, mixed>|\Closure(): array<string, mixed> $config */
+    public function objectType(string $name, array|\Closure $config): void {}
+}
+
+namespace YOOtheme\Builder\Wordpress\Source;
+
+class Helper
+{
+    /** @return array<string, \WP_Post_Type> */
+    public static function getPostTypes(): array {}
+
+    /** @return array<string, \WP_Taxonomy> */
+    public static function getTaxonomies(): array {}
+
+    public static function getBase(\WP_Post_Type $type): string {}
+}
+
+namespace YOOtheme\Builder\Joomla\Source\Model;
+
+class ArticlesModel
+{
+    /**
+     * @param array<string, mixed> $args
+     * @return list<object>
+     */
+    public function getItems(array $args = []): array {}
+}
