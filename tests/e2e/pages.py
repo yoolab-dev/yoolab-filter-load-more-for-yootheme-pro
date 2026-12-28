@@ -95,6 +95,7 @@ pages["animated"] = animated
 own_filter = lst()
 own_filter["props"] |= {"filter": True}
 own_filter["children"][0]["props"] = {"tags": "One,Two"}
+pages["blank"] = layout({"type": "headline", "props": {"content": "Nothing here"}})
 pages["own-filter"] = layout(own_filter, more(), status())
 lightbox = lst()
 lightbox["props"] |= {"lightbox": True}
@@ -140,6 +141,7 @@ foreach ($in['items'] as $a) {
     $wpdb->update($wpdb->posts, ['comment_count' => $a['hits']], ['ID' => $id]);
     if ($a['rank'] !== null) { update_post_meta($id, 'rank', $a['rank']); }
 }
+update_option('permalink_structure', ''); update_option('sidebars_widgets', ['bottom' => []] + (array) get_option('sidebars_widgets')); // left by an interrupted run
 wp_insert_post(['post_title' => 'Item 98 draft', 'post_status' => 'draft', 'post_category' => [$ids['club']]]);
 wp_insert_post(['post_type' => 'page', 'post_title' => 'Author text', 'post_name' => 'author-text', 'post_status' => 'publish', 'post_content' => wp_slash(wp_kses_post($in['author']))]);
 foreach ($in['pages'] as $name => $l) { $out[$name] = wp_insert_post(['post_type' => 'page', 'post_title' => $name, 'post_name' => $name, 'post_status' => 'publish', 'post_content' => wp_slash('<!-- ' . json_encode($l) . ' -->')]); }
@@ -157,7 +159,8 @@ def seed_joomla():
     dc("php", "cli/joomla.php", "extension:install", "--path=tmp/plugin.zip", "-n", user="www-data")
     text = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
     q = ["UPDATE #__extensions SET enabled = 1 WHERE element = 'filterloadmore' AND folder = 'system';",
-         "DELETE FROM #__content; DELETE FROM #__contentitem_tag_map; DELETE FROM #__fields_values; DELETE FROM #__fields WHERE id = 301; DELETE FROM #__categories WHERE id > 100; DELETE FROM #__tags WHERE id > 200;"]
+         "DELETE FROM #__content; DELETE FROM #__contentitem_tag_map; DELETE FROM #__fields_values; DELETE FROM #__fields WHERE id = 301; DELETE FROM #__categories WHERE id > 100; DELETE FROM #__tags WHERE id > 200;",
+         "UPDATE #__categories SET rgt = 999 WHERE id = 1; UPDATE #__tags SET rgt = 999 WHERE id = 1;"]  # the root must enclose what follows
     for n, (name, title) in enumerate(CATS.items()):
         q.append(f"INSERT INTO #__categories (id, parent_id, lft, rgt, level, path, extension, title, alias, description, published, access, params, metadesc, metakey, metadata, created_time, modified_time, language) VALUES ({ids[name]}, 1, {900+2*n}, {901+2*n}, 1, '{name}', 'com_content', {text(title)}, '{name}', '', 1, 1, '{{}}', '', '', '{{}}', NOW(), NOW(), '*');")
     for n, (id_, title, access) in enumerate([(ids[name], title, 1) for name, title in TAGS.items()] + [(299, "Secret", 3)]):
@@ -177,8 +180,16 @@ def seed_joomla():
     article(1101, "Item 99 special", 101, access=3, hits=99, tags=[201])
     for n, (name, l) in enumerate(pages.items(), 1):
         article(n, name, 2, f"<!-- {json.dumps(l)} -->")
+    q.append("DELETE FROM #__modules_menu WHERE moduleid = 901; DELETE FROM #__modules WHERE id = 901;")  # left by an interrupted run
     dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", database, data="\n".join(q).replace("#__", prefix).encode(), service="db")
     return {name: {"option": "com_content", "view": "article", "id": n, "catid": 2} for n, name in enumerate(pages, 1)}
+
+
+def joomla_cache(mode):
+    """0 = off, 1 = conservative, 2 = progressive."""
+    dc("sed", "-i", f"s/\\$caching = .*/\\$caching = {mode};/", "configuration.php")
+    time.sleep(3)  # OPcache looks at the file every two seconds
+    dc("php", "cli/joomla.php", "cache:clean", "-n", user="www-data")
 
 
 address = seed_wordpress() if wordpress else seed_joomla()
@@ -187,15 +198,17 @@ address = seed_wordpress() if wordpress else seed_joomla()
 
 
 class Page:
-    def __init__(self, url):
-        self.url = url
+    def __init__(self, url, area=("<main", "</main>"), code=200):
         try:
             response = urllib.request.urlopen(url)
         except urllib.error.HTTPError as error:
-            sys.exit(f"FAIL {url}: HTTP {error.code}")
+            response = error
+        if response.status != code:
+            sys.exit(f"FAIL {url}: HTTP {response.status}")
+        self.url, self.area, self.code = response.url, area, code
         self.headers = response.headers
         self.html = response.read().decode()
-        self.main = self.html[self.html.find("<main"):self.html.find("</main>")]
+        self.main = self.html[self.html.find(area[0]):self.html.find(area[1])]
         self.items = re.findall(r"Item \d\d", self.main)
         self.status = [html.unescape(s) for s in re.findall(r'<span role="status"[^>]*>([^<]*)</span>', self.main)]
         self.links = {}
@@ -207,7 +220,7 @@ class Page:
         return [text for text, all_ in self.links.items() for a in all_ if a["data-yoolab-key"].startswith(f"{kind}:") and text != "All"]
 
     def follow(self, text, nth=0):
-        return Page(urllib.parse.urljoin(self.url, self.links[text][nth]["href"]))
+        return Page(urllib.parse.urljoin(self.url, self.links[text][nth]["href"]), self.area, self.code)
 
 
 def get(name, id_="events", **choices):
@@ -247,6 +260,7 @@ T = [("title", False)]
 cat = lambda *c: [a for a in items if a["cat"] in c]
 tag = lambda *t: [a for a in items if set(t) <= set(a["tags"])]
 order = by(items, *K)
+titles = by(items, *T)
 
 # ---------------------------------------------------------------- pages and filters
 
@@ -351,15 +365,113 @@ else:
     expect("editor's tag (NOT IN), start 3, visitor's tag", get("editor-not", tag="202"), by([a for a in tag("third") if "even" not in a["tags"]], *T), start=2)
     expect("a category outside the editor's is no way in", get("main", category="2"), [])
     # Joomla's view cache on: each page must keep its own items, and the script.
-    dc("sed", "-i", "s/\\$caching = .*/$caching = 2;/", "configuration.php")
+    joomla_cache(2)
     try:
-        time.sleep(3)
         read = lambda: [(p.items, "lists.js" in p.html) for p in (get("main"), get("main", page=2), get("main", category="102"))]
         read()
         again = read()
         check("view cache on: pages do not mix", again == [(order[:3], True), (order[3:6], True), (by(cat("events"), *K)[:3], True)], str(again))
     finally:
-        dc("sed", "-i", "s/\\$caching = .*/$caching = 0;/", "configuration.php")
+        joomla_cache(0)
+
+# ---------------------------------------------------------------- other places: YOOtheme templates, a builder widget or module
+
+# The controlled list of page "main" everywhere: the page's own query (the archive, the search) must not touch it.
+PLACE = layout(status(), flt(CAT), flt(TAG, "all"), more(), lst())
+
+
+def places_wordpress(permalinks):
+    """Templates for every kind of page and a Builder widget; returns their addresses."""
+    types = ["taxonomy-category", "taxonomy-post_tag", "single-post", "archive-post", "search", "error-404"]
+    code = r"""<?php
+$_SERVER['HTTP_HOST'] = 'localhost:%d'; require '/var/www/html/wp-load.php'; global $wp_rewrite;
+$in = json_decode(base64_decode('%s'), true);
+if (get_option('permalink_structure') !== $in['permalinks']) { $wp_rewrite->set_permalink_structure($in['permalinks']); exit; }
+flush_rewrite_rules(false);
+$config = json_decode((string) get_option('yootheme'), true) ?: [];
+$config['templates'] = $in['templates']; update_option('yootheme', wp_json_encode($config), false);
+update_option('widget_builderwidget', [1 => ['title' => '', 'content' => wp_json_encode($in['place'])], '_multiwidget' => 1]);
+update_option('sidebars_widgets', ['bottom' => $in['templates'] ? ['builderwidget-1'] : []] + (array) get_option('sidebars_widgets'));
+$post = get_posts(['title' => 'Item 03', 'numberposts' => 1])[0];
+echo 'URLS', json_encode(['taxonomy-category' => get_term_link('club', 'category'), 'taxonomy-post_tag' => get_term_link('even', 'post_tag'), 'single-post' => get_permalink($post),
+    'archive-post' => home_url('/'), 'search' => get_search_link('Item'), 'error-404' => home_url($in['permalinks'] ? '/index.php/nope/' : '?page_id=999999'), 'widget' => get_permalink(get_page_by_path('blank'))]);
+"""
+    templates = {f"t{n}": {"name": type_, "type": type_, "query": {}, "layout": PLACE} for n, type_ in enumerate(types)} if permalinks is not None else {}
+    data = base64.b64encode(json.dumps({"permalinks": permalinks or "", "templates": templates, "place": PLACE}).encode()).decode()
+    run = lambda: dc("php", data=(code % (port, data)).encode(), user="www-data")
+    return json.loads((run() or run()).split("URLS")[-1])  # taxonomies get their addresses at the start of the request after a change
+
+
+def sql(statements):
+    prefix = dc("php", "-r", 'include "configuration.php"; echo (new JConfig)->dbprefix;')
+    return dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", "-N", {"joomla": "joomla6", "joomla54": "joomla54"}[site],
+              data=statements.replace("#__", prefix).encode(), service="db")
+
+
+def places_joomla(on):
+    """Templates for every kind of page, a menu item with a search-engine friendly address and a Builder module."""
+    text = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
+    types = {"com_content.category": {"catid": ["101"]}, "com_content.article": {"catid": ["101"]}, "com_tags.tag": {}, "com_content.featured": {}, "error-404": {}}
+    templates = {f"t{n}": {"name": type_, "type": type_, "query": query, "layout": PLACE} for n, (type_, query) in enumerate(types.items())} if on else {}
+    q = [f"UPDATE #__extensions SET custom_data = JSON_SET(IF(custom_data = '', '{{}}', custom_data), '$.templates', JSON_EXTRACT({text(json.dumps(templates))}, '$')) WHERE element = 'yootheme' AND folder = 'system';",
+         "DELETE FROM #__menu WHERE id = 901; DELETE FROM #__modules_menu WHERE moduleid = 901; DELETE FROM #__modules WHERE id = 901;"]
+    if on:
+        q.append("INSERT INTO #__menu (id, menutype, title, alias, note, path, link, type, published, parent_id, level, component_id, browserNav, access, img, template_style_id, params, lft, rgt, home, language, client_id) "
+                 "SELECT 901, 'mainmenu', 'Club blog', 'club-blog', '', 'club-blog', 'index.php?option=com_content&view=category&layout=blog&id=101', 'component', 1, 1, 1, extension_id, 0, 1, '', 0, '{}', 9001, 9002, 0, '*', 0 "
+                 "FROM #__extensions WHERE element = 'com_content' AND type = 'component';")
+        q.append(f"INSERT INTO #__modules (id, title, note, content, ordering, position, published, module, access, showtitle, params, client_id, language) VALUES (901, 'Lists', '', {text(json.dumps(PLACE))}, 1, 'bottom', 1, 'mod_yootheme_builder', 1, 0, '{{}}', 0, '*');")
+        q.append("INSERT INTO #__modules_menu (moduleid, menuid) VALUES (901, 0);")
+    sql("\n".join(q))
+    content = f"{base}/index.php?option=com_content&view="
+    return {"com_content.category": f"{base}/index.php/club-blog", "com_content.category, plain address": f"{content}category&layout=blog&id=101", "com_content.article": f"{content}article&id=1003&catid=101",
+            "com_tags.tag": f"{base}/index.php?option=com_tags&view=tag&id=201", "com_content.featured": f"{content}featured", "error-404": f"{content}article&id=99999", "widget": f"{content}article&catid=2&id={address['blank']['id']}"}
+
+
+def visit(name, url):
+    if name == "widget":
+        page = Page(url, ('id="builderwidget-1"' if wordpress else 'id="module-901"', "</body>"))
+    else:
+        page = Page(url, code=404 if name == "error-404" else 200)
+    expect(f"{name}: page 1", page, titles)
+    expect(f"{name}: page 2", page.follow("Load more"), titles, 2)
+    club = page.follow("Club")
+    expect(f"{name}: a filter", club, by(cat("club"), *T))
+    expect(f"{name}: a filter on page 2", club.follow("Load more"), by(cat("club"), *T), 2)
+    expect(f"{name}: clear", club.follow("Even").follow("Clear"), titles)
+    check(f"{name}: lists.js once", len(re.findall(r'<script[^>]*lists\.js[^>]*>', page.html)) == 1)
+
+
+try:
+    for mode in ("", "/index.php/%postname%/") if wordpress else (True,):
+        found = places_wordpress(mode) if wordpress else places_joomla(mode)
+        for name, url in found.items():
+            visit(name, url)
+    if not wordpress:
+        # The progressive cache keeps module positions, whatever the address: fill it from another page first.
+        joomla_cache(2)
+        try:
+            for _ in range(2):
+                Page(f"{base}/index.php")
+                visit("widget", found["widget"])
+        finally:
+            joomla_cache(0)
+finally:
+    places_wordpress(None) if wordpress else places_joomla(False)
+
+if not wordpress:
+    # Joomla's own page cache plugin: one copy per address, and really a copy.
+    cached = lambda on: sql(f"UPDATE #__extensions SET enabled = {int(on)} WHERE element = 'cache' AND folder = 'system' AND type = 'plugin';")
+    cached(True)
+    try:
+        dc("php", "cli/joomla.php", "cache:clean", "-n", user="www-data")
+        read = lambda: [p.items for p in (get("main"), get("main", page=2), get("main", category="102"), get("main", category="102", page=2))]
+        before = read()
+        sql("UPDATE #__content SET title = REPLACE(title, 'Item', 'Changed') WHERE id BETWEEN 1000 AND 1099;")
+        again = read()
+        check("page cache on: one copy per address", again == before and all(before) and len({*map(tuple, before)}) == 4, f"{before} {again}")
+    finally:
+        cached(False)
+        sql("UPDATE #__content SET title = REPLACE(title, 'Changed', 'Item') WHERE id BETWEEN 1000 AND 1099;")
         dc("php", "cli/joomla.php", "cache:clean", "-n", user="www-data")
 
 (root / "dist" / f"e2e-{site}.json").write_text(json.dumps({name: f"{base}/index.php?{urllib.parse.urlencode(query)}" for name, query in address.items()}))  # for browser.sh

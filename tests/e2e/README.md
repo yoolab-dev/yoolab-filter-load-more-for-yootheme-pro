@@ -12,12 +12,12 @@ Every run **replaces all posts and articles** of the lab sites.
 
 | Script | What it does |
 |---|---|
-| `pages.py <site> [version]` | Installs the package, creates 28 items and about 25 pages, and compares each page with the result computed from the seed: pages, filters, counts, choices, two lists, random order, all supported elements, sort fields, hostile addresses, `noindex`, Joomla's view cache |
+| `pages.py <site> [version]` | Installs the package, creates 28 items and about 25 pages, and compares each page with the result computed from the seed: pages, filters, counts, choices, two lists, random order, all supported elements, sort fields, hostile addresses, `noindex`; the same list in YOOtheme templates (archives, single, search, 404), with friendly addresses and in a Builder widget or module; Joomla's view, progressive and page cache |
 | `browser.sh <site> browser` | A visitor: Load more, filters, keyboard, focus, Back, empty lists, two lists, page numbers, animations, masonry, lightbox, a failed request |
 | `browser.sh <site> editor` | An editor: hint in the preview, setting up a filter, "Then by", saving, the element picker |
 
 `<site>` is `wordpress`, `joomla` or `joomla54`. The browser scripts use `playwright-cli` in a session of their own.
 
-**Gap to a real site:** no HTTPS, no page cache or CDN, no translation plugin, demo content only.
+**Gap to a real site:** no HTTPS, no CDN, WordPress cache plugins only by hand, no translation plugin, demo content only.
 
 Stop the lab with `docker compose stop` in `tests/e2e/lab`; `docker compose down -v` deletes its sites.

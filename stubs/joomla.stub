@@ -44,6 +44,8 @@ namespace Joomla\CMS\Application {
         public ?\stdClass $registeredurlparams;
         public function enqueueMessage(string $msg, string $type = 'message'): void {}
         public function isClient(string $identifier): bool {}
+        public function get(string $key, mixed $default = null): mixed {}
+        public function set(string $key, mixed $value = null): mixed {}
         public function getIdentity(): ?\Joomla\CMS\User\User {}
         public function setHeader(string $name, string $value, bool $replace = false): static {}
     }
@@ -145,5 +147,13 @@ namespace Joomla\Database {
          * @return list<string>
          */
         public function bindArray(array $values): array {}
+    }
+}
+
+namespace Joomla\CMS\Helper {
+    abstract class ModuleHelper
+    {
+        /** @return list<object{content: ?string}&\stdClass> */
+        public static function getModuleList(): array {}
     }
 }
