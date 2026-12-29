@@ -33,15 +33,15 @@ run() { # <browser|editor> <site> <json>
     fi
 }
 
-dc() { docker compose -f "$here/lab/docker-compose.yml" "$@"; }
+dc() { "$here/lab/compose.sh" "$@"; }
 editor() { # <site> <address of the page>: login form and editor address, as JSON
     if [[ "$1" == wordpress ]]; then
-        jq -cn --arg url "$2" '{login: {url: "http://localhost:8760/wp-login.php", user: "#user_login", password: "#user_pass", submit: "#wp-submit"},
-            editor: ("http://localhost:8760/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer&site=" + ($url | @uri)), publicUrl: $url}'
+        jq -cn --arg url "$2" '{login: {url: "http://localhost:8840/wp-login.php", user: "#user_login", password: "#user_pass", submit: "#wp-submit"},
+            editor: ("http://localhost:8840/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer&site=" + ($url | @uri)), publicUrl: $url}'
         return
     fi
-    local prefix style port=8761 database=joomla6
-    [[ "$1" == joomla ]] || { port=8762 database=joomla54; }
+    local prefix style port=8841 database=joomla6
+    [[ "$1" == joomla ]] || { port=8842 database=joomla54; }
     prefix="$(dc exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;')"
     # The welcome tour redirects out of the editor.
     style="$(dc exec -T db mariadb -uroot -plab-local "$database" -N -e "UPDATE ${prefix}guidedtours SET published = 0; SELECT id FROM ${prefix}template_styles WHERE template = 'yootheme' AND home = '1'")"

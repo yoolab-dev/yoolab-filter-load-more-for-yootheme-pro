@@ -48,7 +48,7 @@ async page => {
   check('a jump to an anchor does not load anything', await same() && (await status()).startsWith('3 of 10'), await status());
 
   // The only way to an empty list is a hand-made address.
-  await page.evaluate(() => { const a = [...document.querySelectorAll('a[data-yoolab-go]')].find(l => l.textContent === 'Even'); const u = new URL(a.href); u.searchParams.set([...u.searchParams.keys()].find(k => /tag$/.test(k)), location.port === '8760' ? '日本' : '203'); a.href = u; });
+  await page.evaluate(() => { const a = [...document.querySelectorAll('a[data-yoolab-go]')].find(l => l.textContent === 'Even'); const u = new URL(a.href); u.searchParams.set([...u.searchParams.keys()].find(k => /tag$/.test(k)), location.port === '8840' ? '日本' : '203'); a.href = u; });
   await list(() => link('Even').click());
   check('no results: text, no items, a way back', await status() === 'Nothing found.' && (await items()).length === 0 && await link('Clear').count() === 1, await status());
   await list(() => link('Clear').click());
