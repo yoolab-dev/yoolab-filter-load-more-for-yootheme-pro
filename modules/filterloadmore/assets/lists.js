@@ -5,36 +5,46 @@ const CONTROL = '[data-yoolab-list]';
 const HOLDERS = '.uk-slider-items, [uk-grid], tbody, ul, ol, dl';
 
 const here = () => location.pathname + location.search;
-const controls = (root, id) => [...root.querySelectorAll(CONTROL)].filter((el) => !id || el.dataset.yoolabList === id);
+/** @param {Document} root @param {string} [id] */
+const controls = (root, id) => {
+    /** @type {NodeListOf<HTMLElement>} */
+    const all = root.querySelectorAll(CONTROL);
+    return [...all].filter((el) => !id || el.dataset.yoolabList === id);
+};
+/** @param {Element} link @returns {HTMLElement | null} */
+const control = (link) => link.closest(CONTROL);
 let current = '';
-/** Requests in progress, per list. */
+/** Requests in progress, per list. @type {Map<string, AbortController>} */
 const running = new Map();
 
-/** The element that holds the items: the topmost holder in the list, but not the navigation of YOOtheme's own filter. */
+/** The element that holds the items: the topmost holder in the list, but not the navigation of YOOtheme's own filter. @param {Element} list */
 function holder(list) {
     if (list.matches(HOLDERS)) return list;
-    const inNavigation = (el) => {
+    const inNavigation = (/** @type {Element} */ el) => {
         const nav = el.closest('nav, .uk-subnav, .uk-tab');
         return nav && nav !== list && list.contains(nav);
     };
     return list.querySelector('.js-filter') ?? [...list.querySelectorAll(HOLDERS)].find((el) => !inNavigation(el));
 }
 
+/** @param {Document} doc @param {string} [id] */
 function swapControls(doc, id) {
     const fresh = controls(doc, id);
     controls(document, id).forEach((el, i) => {
         if (!fresh[i]) return;
-        const text = (root) => root.querySelector('[data-yoolab-text]');
-        if (text(el) && text(fresh[i]) && text(el).textContent !== text(fresh[i]).textContent) text(el).textContent = text(fresh[i]).textContent;
+        const [text, now] = [el, fresh[i]].map((root) => root.querySelector('[data-yoolab-text]'));
+        if (text && now && text.textContent !== now.textContent) text.textContent = now.textContent;
         el.querySelector('[data-yoolab-swap]')?.replaceChildren(...(fresh[i].querySelector('[data-yoolab-swap]')?.childNodes ?? []));
     });
 }
 
-/** The other lists' links must lead to this list's new choice too. */
+/** The other lists' links must lead to this list's new choice too. @param {URL} url @param {string} id */
 function carry(url, id) {
-    const own = (name) => name.startsWith(`yl_${id}_`);
-    for (const link of document.querySelectorAll(`${CONTROL} a[data-yoolab-go]`)) {
-        if (link.closest(CONTROL).dataset.yoolabList === id) continue;
+    const own = (/** @type {string} */ name) => name.startsWith(`yl_${id}_`);
+    /** @type {NodeListOf<HTMLAnchorElement>} */
+    const links = document.querySelectorAll(`${CONTROL} a[data-yoolab-go]`);
+    for (const link of links) {
+        if (control(link)?.dataset.yoolabList === id) continue;
         const to = new URL(link.href);
         [...to.searchParams.keys()].filter(own).forEach((name) => to.searchParams.delete(name));
         url.searchParams.forEach((value, name) => own(name) && to.searchParams.set(name, value));
@@ -42,6 +52,7 @@ function carry(url, id) {
     }
 }
 
+/** @param {Document} doc @param {string} id */
 function replaceList(doc, id) {
     const old = document.getElementById(id);
     let fresh = doc.getElementById(id);
@@ -58,6 +69,7 @@ function replaceList(doc, id) {
     old.replaceWith(fresh);
 }
 
+/** @param {Document} doc @param {string} id */
 function appendItems(doc, id) {
     const list = document.getElementById(id);
     const from = doc.getElementById(id);
@@ -75,13 +87,16 @@ export const TRACKING = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|srsltid|mc
 /**
  * Is this address the current page with other choices? The path alone does not tell: "?rest_route=" or "?p=" open something else at
  * the same path. Our links change our parameters, leave campaign parameters out and keep every other one.
+ *
+ * @param {URL} to
+ * @param {URL} from
  */
 export function isOurs(to, from) {
-    const others = (url) => JSON.stringify([...url.searchParams].filter(([name]) => !OWN.test(name) && !TRACKING.test(name)));
+    const others = (/** @type {URL} */ url) => JSON.stringify([...url.searchParams].filter(([name]) => !OWN.test(name) && !TRACKING.test(name)));
     return to.origin === from.origin && to.pathname === from.pathname && others(to) === others(from);
 }
 
-/** The page at an address. A newer request for the same list ends the older one. */
+/** The page at an address. A newer request for the same list ends the older one. @param {string | URL} url @param {string} id */
 export async function load(url, id) {
     running.get(id)?.abort();
     const controller = new AbortController();
@@ -94,6 +109,7 @@ export async function load(url, id) {
     return new DOMParser().parseFromString(await response.text(), 'text/html');
 }
 
+/** @param {string} id @param {boolean} on */
 function busy(id, on) {
     const list = document.getElementById(id);
     if (!list) return;
@@ -102,17 +118,21 @@ function busy(id, on) {
     list.style.opacity = on ? '.5' : '';
 }
 
+/** @param {Element | undefined} el */
 function focus(el) {
     if (!el) return;
-    const target = el.matches('a, button') ? el : el.querySelector('a[href], button') || el;
-    if (target === el && !el.matches('a, button')) el.tabIndex = -1;
+    /** @type {HTMLElement | null} */
+    const inner = el.matches('a, button') ? null : el.querySelector('a[href], button');
+    const target = inner ?? /** @type {HTMLElement} */ (el);
+    if (!inner && !el.matches('a, button')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
 }
 
-async function follow(link) {
-    const id = link.closest(CONTROL).dataset.yoolabList;
-    const index = controls(document, id).indexOf(link.closest(CONTROL));
-    const { yoolabGo: go, yoolabKey: key } = link.dataset;
+/** @param {HTMLAnchorElement} link @param {HTMLElement} from its control */
+async function follow(link, from) {
+    const id = from.dataset.yoolabList ?? '';
+    const index = controls(document, id).indexOf(from);
+    const { yoolabGo: go, yoolabKey: key = '' } = link.dataset;
     const url = new URL(link.href);
     busy(id, true);
     try {
@@ -128,29 +148,36 @@ async function follow(link) {
             history.pushState(history.state, '', url);
             current = here();
             // The link was replaced: give the focus to its successor, or to the control.
-            const control = controls(document, id)[index];
-            focus([...control.querySelectorAll('[data-yoolab-key]')].find((el) => el.dataset.yoolabKey === key) || control);
+            const now = controls(document, id)[index];
+            /** @type {NodeListOf<HTMLElement>} */
+            const successors = now.querySelectorAll('[data-yoolab-key]');
+            focus([...successors].find((el) => el.dataset.yoolabKey === key) ?? now);
             const list = document.getElementById(id);
-            if (key.startsWith('page:') && list?.getBoundingClientRect().top < 0) list.scrollIntoView();
+            if (key.startsWith('page:') && list && list.getBoundingClientRect().top < 0) list.scrollIntoView();
         }
         busy(id, false);
         document.dispatchEvent(new CustomEvent('yoolab:list', { detail: { id, action: go } }));
     } catch (error) {
-        if (error.name !== 'AbortError') location.href = url;
+        if (!aborted(error)) location.href = url.href;
     }
 }
+
+/** @param {unknown} error */
+const aborted = (error) => error instanceof Error && error.name === 'AbortError';
 
 function start() {
     current = here();
 
     document.addEventListener('click', (event) => {
-        const link = event.target.closest?.(`${CONTROL} a[data-yoolab-go]`);
-        if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        /** @type {HTMLAnchorElement | null} */
+        const link = event.target instanceof Element ? event.target.closest(`${CONTROL} a[data-yoolab-go]`) : null;
+        const from = link && control(link);
+        if (!link || !from || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         // Our links differ from this page in our parameters only. Any other one was written by somebody else (an author's own HTML
         // may carry these attributes): its content must not end up in this page.
         if (!URL.canParse(link.href) || !isOurs(new URL(link.href), new URL(location.href))) return;
         event.preventDefault();
-        follow(link);
+        follow(link, from);
     });
 
     addEventListener('popstate', async () => {
@@ -158,10 +185,10 @@ function start() {
         current = here();
         try {
             const doc = await load(location.href, '');
-            for (const id of new Set(controls(document).map((el) => el.dataset.yoolabList))) replaceList(doc, id);
+            for (const id of new Set(controls(document).map((el) => el.dataset.yoolabList ?? ''))) replaceList(doc, id);
             swapControls(doc);
         } catch (error) {
-            if (error.name !== 'AbortError') location.reload();
+            if (!aborted(error)) location.reload();
         }
     });
 }
