@@ -25,6 +25,15 @@ final class Request
     /** Campaign parameters: links built from the current address would spread them over the site. */
     private const TRACKING = '/^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|srsltid|mc_[ce]id|_gl)$/';
 
+    /**
+     * Room in each link for the rest of the address, in bytes of HTML. A page can have hundreds of links, so without a limit one
+     * long address (8 KB) makes an answer of many megabytes, and page caches keep one for every such address.
+     */
+    private const MAX_REST = 2000;
+
+    /** @var array{string, list<array{string, string}>}|null see rest() */
+    private ?array $rest = null;
+
     /** @param array<mixed> $query */
     public function __construct(private readonly array $query, private readonly string $uri) {}
 
@@ -90,17 +99,15 @@ final class Request
      */
     public function url(string $id, int $page, array $kinds): string
     {
-        // Always a path on this site: "//host" and "/\host" would lead to another one.
-        [$path, $query] = explode('?', (string) preg_replace('~^https?://[^/?]+~i', '', explode('#', $this->uri, 2)[0]), 2) + ['', ''];
         $own = ["yl_{$id}_" . self::PAGE => true];
         foreach ($kinds as $kind => $values) {
             $own["yl_{$id}_{$kind}"] = true;
         }
 
+        [$path, $rest] = $this->rest ??= $this->rest();
         $pairs = [];
-        foreach (explode('&', $query) as $pair) {
-            $name = urldecode(explode('=', $pair, 2)[0]);
-            if ($pair !== '' && !isset($own[$name]) && preg_match(self::TRACKING, $name) !== 1) {
+        foreach ($rest as [$name, $pair]) {
+            if (!isset($own[$name])) {
                 $pairs[] = $pair;
             }
         }
@@ -113,6 +120,35 @@ final class Request
             $pairs[] = "yl_{$id}_" . self::PAGE . "={$page}";
         }
 
-        return '/' . ltrim($path, '/\\') . ($pairs === [] ? '' : '?' . implode('&', $pairs));
+        return $path . ($pairs === [] ? ($path === '' ? '?' : '') : '?' . implode('&', $pairs));
+    }
+
+    /**
+     * The current address without campaign parameters: its path, and the parameters that fit into a link, by decoded name.
+     *
+     * @return array{string, list<array{string, string}>}
+     */
+    private function rest(): array
+    {
+        [$path, $query] = explode('?', (string) preg_replace('~^https?://[^/?]+~i', '', explode('#', $this->uri, 2)[0]), 2) + ['', ''];
+        // Always a path on this site: "//host" and "/\host" would lead to another one. Too long: "?…" means the same page.
+        $path = '/' . ltrim($path, '/\\');
+        $size = static fn(string $part): int => strlen(View::escape($part));
+
+        $rest = [];
+        $room = self::MAX_REST;
+        foreach (explode('&', $query) as $pair) {
+            $name = urldecode(explode('=', $pair, 2)[0]);
+            if ($pair === '' || strlen($pair) > $room || preg_match(self::TRACKING, $name) === 1) {
+                continue;
+            }
+            $bytes = $size("&{$pair}");
+            if ($bytes <= $room) {
+                $rest[] = [$name, $pair];
+                $room -= $bytes;
+            }
+        }
+
+        return [$size($path) > self::MAX_REST ? '' : $path, $rest];
     }
 }
