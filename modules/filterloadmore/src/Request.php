@@ -40,8 +40,11 @@ final class Request
     public static function current(): self
     {
         // Read only: the values are validated by page(), values() and the CMS module, the address is escaped in the templates.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
-        return new self($_GET, (string) ($_SERVER['REQUEST_URI'] ?? '/'));
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+        $uri = $_SERVER['REQUEST_URI'] ?? '/';
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        return new self($_GET, is_string($uri) ? $uri : '/');
     }
 
     /** The id if a list can have it, else ''. */

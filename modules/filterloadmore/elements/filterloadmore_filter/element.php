@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FilterLoadMore\Assets;
+use FilterLoadMore\Guard;
 
 // Loaded by YOOtheme inside WordPress or Joomla only.
 if (!defined('ABSPATH')) {
@@ -32,7 +33,7 @@ return [
     ],
     'transforms' => [
         'render' => static function (): void {
-            Assets::add();
+            Guard::run('script', Assets::add(...)); // the links work without it
         },
     ],
     'fields' => [

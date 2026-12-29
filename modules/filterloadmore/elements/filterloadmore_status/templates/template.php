@@ -6,6 +6,7 @@
  * @var YOOtheme\View        $this
  */
 
+use FilterLoadMore\Guard;
 use FilterLoadMore\Lists;
 use FilterLoadMore\View;
 
@@ -16,27 +17,25 @@ if (!defined('ABSPATH')) {
     defined('_JEXEC') || exit;
 }
 
-// Variables below are local to YOOtheme's View::render() scope, not globals.
-// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
-
-$list = app(Lists::class)->get($props['list'] ?? null);
-if ($list === null) {
-    if (app(YOOtheme\Config::class)->get('app.isCustomizer')) {
-        echo $this->el('div')($props, $attrs, View::hint($props['list'] ?? null)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+// After a fault this element prints nothing; the page and the list stay.
+// YOOtheme's element builder escapes attributes; View::link() escapes every value.
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+echo Guard::run('status', function () use ($props, $attrs) {
+    $list = app(Lists::class)->get($props['list'] ?? null);
+    if ($list === null) {
+        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null)) : '';
     }
 
-    return;
-}
+    $text = $list->shown() === 0
+        ? View::text($props['empty'] ?? null, 'Nothing matches your choice.')
+        : View::status(View::text($props['text'] ?? null, '{shown} of {total}'), $list);
+    $reset = View::text($props['reset'] ?? null);
+    $link = $reset !== '' && ($list->isFiltered() || $list->shown() === 0 && $list->page > 1)
+        ? ' ' . View::link(app(Lists::class)->resetUrl($list), $reset, 'replace', 'reset', ['class' => 'el-link'])
+        : '';
 
-$text = $list->shown() === 0
-    ? View::text($props['empty'] ?? null, 'Nothing matches your choice.')
-    : View::status(View::text($props['text'] ?? null, '{shown} of {total}'), $list);
-$reset = View::text($props['reset'] ?? null);
-$link = $reset !== '' && ($list->isFiltered() || $list->shown() === 0 && $list->page > 1)
-    ? ' ' . View::link(app(Lists::class)->resetUrl($list), $reset, 'replace', 'reset', ['class' => 'el-link'])
-    : '';
+    $el = $this->el('div', ['data-yoolab-list' => $list->id]);
 
-$el = $this->el('div', ['data-yoolab-list' => $list->id]);
-
-// The status region stays in the page and only its text changes, or screen readers would not announce it.
-echo $el($props, $attrs, '<span role="status" data-yoolab-text>' . View::escape($text) . '</span><span data-yoolab-swap>' . $link . '</span>'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    // The status region stays in the page and only its text changes, or screen readers would not announce it.
+    return $el($props, $attrs, '<span role="status" data-yoolab-text>' . View::escape($text) . '</span><span data-yoolab-swap>' . $link . '</span>');
+}, '');

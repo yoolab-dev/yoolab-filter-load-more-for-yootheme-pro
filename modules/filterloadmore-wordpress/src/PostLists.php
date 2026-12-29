@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FilterLoadMore\Wordpress;
 
+use FilterLoadMore\Guard;
 use FilterLoadMore\ListSource;
 use FilterLoadMore\ListState;
 use FilterLoadMore\OrderFields;
@@ -45,10 +46,13 @@ final class PostLists implements ListSource
 
         if (!$this->hooked) {
             $this->hooked = true;
-            add_action('pre_get_posts', $this->start(...));
-            add_filter('posts_orderby', $this->order(...), 20, 2); // after YOOtheme's alphanumeric option
-            add_filter('found_posts', $this->found(...), 10, 2);
-            add_filter('posts_results', $this->nothing(...), 10, 2);
+            // Every query of the page passes here. "mixed": what another plugin's filter returns must not become our type error.
+            add_action('pre_get_posts', function (\WP_Query $query): void {
+                Guard::run('list', fn() => $this->start($query));
+            });
+            add_filter('posts_orderby', fn(mixed $orderby, \WP_Query $query): mixed => Guard::run('order', fn(): mixed => $this->order($orderby, $query), $orderby), 20, 2); // after YOOtheme's alphanumeric option
+            add_filter('found_posts', fn(mixed $found, \WP_Query $query): mixed => Guard::run('count', fn(): mixed => $this->found($found, $query), $found), 10, 2);
+            add_filter('posts_results', fn(mixed $posts, \WP_Query $query): mixed => Guard::run('empty page', fn(): mixed => $this->nothing($posts, $query), $posts), 10, 2);
         }
         $this->next = ['type' => $type, 'args' => $args, 'list' => $list];
     }
@@ -83,55 +87,61 @@ final class PostLists implements ListSource
         $this->next = null;
 
         $order = PostOrder::sql($args);
-        $limit = max(1, (int) ($args['limit'] ?? 10));
-        $start = max(0, (int) ($args['offset'] ?? 0));
+        $limit = max(1, self::int($args['limit'] ?? 10));
+        $start = max(0, self::int($args['offset'] ?? 0));
         $base = $query->query_vars;
+        $changes = [];
         if ($list !== null) {
-            $query->set('no_found_rows', false);
-            $query->set('offset', $start + ($list->page - 1) * $limit);
-            $query->set('tax_query', self::terms($base['tax_query'] ?? [], $list->chosen, $list->modes));
+            $changes = [
+                'no_found_rows' => false,
+                'offset' => $start + ($list->page - 1) * $limit,
+                'tax_query' => self::terms($base['tax_query'] ?? [], $list->chosen, $list->modes),
+            ];
             if (($args['order'] ?? '') === 'rand') {
-                $query->set('orderby', 'RAND(' . OrderFields::seed() . ')');
+                $changes['orderby'] = 'RAND(' . OrderFields::seed() . ')';
             } else {
-                $order .= ', ' . self::posts() . '.ID DESC'; // equal posts must not change places between two pages
+                $order .= ', ' . PostOrder::db()->posts . '.ID DESC'; // equal posts must not change places between two pages
             }
+        }
+        // All at once: a fault above leaves YOOtheme's query as it was.
+        foreach ($changes as $name => $value) {
+            $query->set($name, $value);
         }
         $this->running[$query] = ['order' => $order, 'start' => $start, 'limit' => $limit, 'base' => $base, 'list' => $list];
     }
 
-    private function order(string $orderby, \WP_Query $query): string
+    private function order(mixed $orderby, \WP_Query $query): mixed
     {
         $order = ($this->running[$query] ?? null)['order'] ?? '';
+        if ($order === '' || !is_string($orderby)) {
+            return $orderby;
+        }
 
         return $orderby === '' ? ltrim($order, ', ') : $orderby . $order;
     }
 
-    private function found(int|string $found, \WP_Query $query): int
+    private function found(mixed $found, \WP_Query $query): mixed
     {
         $run = $this->running[$query] ?? null;
         if ($run !== null && $run['list'] !== null) {
             ['list' => $list, 'base' => $base] = $run;
-            $list->loaded((int) $found - $run['start'], $run['limit'], static fn(string $kind): array => self::choices($kind, $list, $base));
+            $list->loaded(self::int($found) - $run['start'], $run['limit'], static fn(string $kind): array => self::choices($kind, $list, $base));
         }
 
-        return (int) $found;
+        return $found;
     }
 
     /**
      * WordPress does not count when a page is empty, so a page after the last one looks like a list without posts.
-     *
-     * @param array<mixed>|null $posts
-     *
-     * @return array<mixed>|null
      */
-    private function nothing(?array $posts, \WP_Query $query): ?array
+    private function nothing(mixed $posts, \WP_Query $query): mixed
     {
-        $list = ($this->running[$query] ?? null)['list'] ?? null;
-        if ($list !== null && $posts === [] && $list->total === null) {
-            global $wpdb;
-            $sql = self::ids($this->running[$query]['base'], $list->chosen, $list->modes);
+        $run = $this->running[$query] ?? null;
+        $list = $run['list'] ?? null;
+        if ($run !== null && $list !== null && $posts === [] && $list->total === null) {
+            $sql = self::ids($run['base'], $list->chosen, $list->modes);
             // phpcs:ignore WordPress.DB -- SQL that WP_Query has just prepared
-            $this->found($sql === '' ? 0 : (string) $wpdb->get_var("SELECT COUNT(*) FROM ({$sql}) yoolab"), $query);
+            $this->found($sql === '' ? 0 : PostOrder::db()->get_var("SELECT COUNT(*) FROM ({$sql}) yoolab"), $query);
         }
 
         return $posts;
@@ -148,13 +158,16 @@ final class PostLists implements ListSource
     private static function ids(array $base, array $chosen, array $modes): string
     {
         $probe = new \WP_Query();
-        $skip = static fn(?array $posts, \WP_Query $query): ?array => $query === $probe ? [] : $posts;
+        $skip = static fn(mixed $posts, \WP_Query $query): mixed => $query === $probe ? [] : $posts;
         add_filter('posts_pre_query', $skip, 10, 2);
-        $probe->query([
-            'fields' => 'ids', 'nopaging' => true, 'offset' => 0, 'orderby' => 'none', 'no_found_rows' => true, 'cache_results' => false,
-            'tax_query' => self::terms($base['tax_query'] ?? [], $chosen, $modes),
-        ] + $base);
-        remove_filter('posts_pre_query', $skip, 10);
+        try {
+            $probe->query([
+                'fields' => 'ids', 'nopaging' => true, 'offset' => 0, 'orderby' => 'none', 'no_found_rows' => true, 'cache_results' => false,
+                'tax_query' => self::terms($base['tax_query'] ?? [], $chosen, $modes),
+            ] + $base);
+        } finally {
+            remove_filter('posts_pre_query', $skip, 10);
+        }
 
         return (string) $probe->request;
     }
@@ -188,7 +201,7 @@ final class PostLists implements ListSource
      */
     private static function choices(string $taxonomy, ListState $list, array $base): array
     {
-        global $wpdb;
+        $wpdb = PostOrder::db();
         // The editor offers public taxonomies only, but a saved layout can name any, and a taxonomy can become private later.
         $ids = is_taxonomy_viewable($taxonomy) ? self::ids($base, $list->limitsFor($taxonomy), $list->modes) : '';
         if ($ids === '') {
@@ -229,10 +242,8 @@ final class PostLists implements ListSource
         return $this->types;
     }
 
-    private static function posts(): string
+    private static function int(mixed $value): int
     {
-        global $wpdb;
-
-        return $wpdb->posts;
+        return is_numeric($value) ? (int) $value : 0;
     }
 }

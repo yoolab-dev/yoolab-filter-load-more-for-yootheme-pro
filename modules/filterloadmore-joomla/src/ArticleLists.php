@@ -51,36 +51,38 @@ final class ArticleLists implements ListSource
         $query = $this->db->createQuery()->select('id')->from($kind === self::TAG ? '#__tags' : '#__categories')
             ->where('published = 1')->whereIn('id', array_values($ids))->whereIn('access', self::levels());
 
-        return array_map(strval(...), array_values(array_intersect($ids, array_map(intval(...), $this->db->setQuery($query)->loadColumn()))));
+        return array_map(strval(...), array_values(array_intersect($ids, array_map(self::int(...), $this->db->setQuery($query)->loadColumn()))));
     }
 
     /**
      * @param ArticlesModel $model or another plugin's stand-in for it
      * @param array<string, mixed> $args
      *
-     * @return list<object>
+     * @return list<object>|null null: nothing to add to YOOtheme's own list
      */
-    public function getItems(object $model, array $args): array
+    public function getItems(object $model, array $args): ?array
     {
         $list = $this->next;
         $this->next = null;
         $fields = ArticleOrder::fields($args);
         if ($list === null && $fields === []) {
-            return $model->getItems($args);
+            return null;
         }
 
         // Let YOOtheme build its complete query, then only add to a copy of it.
-        $items = $model->getItems(($list === null ? [] : ['limit' => 1, 'offset' => 0]) + $args);
+        $model->getItems(['limit' => 1, 'offset' => 0] + $args);
         $query = $this->db->getQuery();
-        if (!$query instanceof DatabaseQuery) {
-            return $list === null ? $items : $model->getItems($args);
+        if (!$query instanceof DatabaseQuery || !str_contains((string) $query, '#__content AS a')) {
+            return null; // another plugin's model asked for something else last
         }
         $query = clone $query;
         ArticleOrder::apply($query, $fields);
 
-        $limit = max(1, (int) ($args['limit'] ?? 10));
-        $start = max(0, (int) ($args['offset'] ?? 0));
-        if ($list !== null) {
+        $limit = max(1, self::int($args['limit'] ?? 10));
+        $start = max(0, self::int($args['offset'] ?? 0));
+        if ($list === null) {
+            $items = $this->db->setQuery($query->setLimit($limit, $start))->loadObjectList();
+        } else {
             $base = clone $query;
             $this->filter($query, $list->chosen, $list->modes);
             if (($args['order'] ?? '') === 'rand') {
@@ -89,12 +91,18 @@ final class ArticleLists implements ListSource
                 $query->order('a.id DESC'); // equal articles must not change places between two pages
             }
             $count = (clone $query)->clear('select')->clear('order')->select('COUNT(*)')->setLimit(0, 0);
-            $list->loaded((int) $this->db->setQuery($count)->loadResult() - $start, $limit, fn(string $kind): array => $this->choices($kind, $list, clone $base));
-            $start += ($list->page - 1) * $limit;
+            $total = self::int($this->db->setQuery($count)->loadResult()) - $start;
+            $items = $this->db->setQuery($query->setLimit($limit, $start + ($list->page - 1) * $limit))->loadObjectList();
+            // Last: until here a fault leaves a list that our elements do not know.
+            $list->loaded($total, $limit, fn(string $kind): array => $this->choices($kind, $list, clone $base));
         }
-        $items = $this->db->setQuery($query->setLimit($limit, $start))->loadObjectList();
 
         return empty($args['order_reverse']) ? $items : array_reverse($items);
+    }
+
+    private static function int(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : 0;
     }
 
     /**
