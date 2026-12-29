@@ -37,7 +37,10 @@ jobs:
       - name: Install (from the lockfile)
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: Lint, static analysis, unit tests (PHP and JS)
+      - name: Install the type checker (from the lockfile, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Lint, static analysis, types, unit tests (PHP and JS)
         run: composer check
 
       - name: Build both packages
