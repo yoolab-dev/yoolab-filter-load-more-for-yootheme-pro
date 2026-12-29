@@ -28,6 +28,7 @@ final class ListState
     /** @var array<string, array<int|string, string>> */
     private array $choices = [];
 
+    /** @var (\Closure(string): array<int|string, string>)|null */
     private ?\Closure $load = null;
 
     /** @param array<string, self::ONE|self::ANY|self::ALL> $modes per kind */

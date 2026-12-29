@@ -4,7 +4,7 @@ Filters, a "Load more" button and page numbers for the lists you already build w
 List, Table, Description List or Panel Slider with a Custom Posts or Custom Articles source. No replacement grid to
 learn. WordPress and Joomla, open source (MIT).
 
-**Status:** 0.1.1. Install the zip for your CMS from the
+**Status:** early (0.x), tested on real sites. Install the zip for your CMS from the
 [latest release](https://github.com/yoolab-dev/yoolab-filter-load-more-for-yootheme-pro/releases/latest).
 
 YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them; it only
@@ -19,7 +19,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) |
 | WordPress | 6.4 |
 | Joomla | 5.4.12 or 6.2.2 |
-| PHP | 8.3 |
+| PHP | 8.4 |
 
 Without YOOtheme Pro active, the plugin does nothing. On Joomla, enable it after installing
 (System → Plugins → "System - Yoolab Filter & Load More for YOOtheme Pro").
@@ -39,7 +39,18 @@ Without YOOtheme Pro active, the plugin does nothing. On Joomla, enable it after
 
 **Ordering by several fields:** the source has two **Then by** settings below YOOtheme's Order. They work without our elements too.
 
+## Updates
+
+New releases show up where the CMS lists updates. For that, the site asks this repository on GitHub for a small file with
+the newest version. GitHub sees the server's IP address, as with any request; on WordPress the site's address is not sent.
+The downloaded zip must match the checksum in that file. Versions up to 0.1.1 for WordPress do not look for updates: install
+0.2.0 by hand, once. WordPress in a network (multisite): activate the plugin for the network, or the network admin
+sees no notice.
+
 ## Good to know
+
+- **If the plugin fails**, visitors get the page with YOOtheme's own list, without the controls or without the part that
+  failed. The PHP error log then has a line with `"event":"failed"` that names the fault.
 
 - **A visitor can narrow your list, never widen it.** The choices are added to the conditions you set in the source.
 - **Addresses:** the choices are in the address (`?yl_events_category=club&yl_events_page=2`), so a filtered list can be linked.
@@ -56,7 +67,8 @@ Without YOOtheme Pro active, the plugin does nothing. On Joomla, enable it after
 - **Templates, widgets and modules** work like pages: keep the list and its controls in the same layout.
 - **Not supported yet:** the archive's own list in a template (YOOtheme has its own pagination for it), related items,
   users, terms, and sources of other plugins.
-- **Without the plugin** the list shows its first page, sorted by YOOtheme's own Order.
+- **Without the plugin** the list shows its first page, sorted by YOOtheme's own Order. Uninstalling leaves nothing in the
+  database but the elements in your layouts.
 
 For developers: after each change the page fires `yoolab:list` on `document`, with `detail.id` and `detail.action`
 (`append` or `replace`).
@@ -64,9 +76,12 @@ For developers: after each change the page fires `yoolab:list` on `document`, wi
 ## Development
 
 ```bash
-composer install
-composer check              # pint, PHPStan (PHP 8.3 floor), Pest and Node unit tests
-bin/build.sh all 0.0.0-dev  # zips in dist/
+composer install && npm ci  # npm: only the type checker, nothing of it is shipped
+composer check              # pint, PHPStan level 10 (PHP 8.4), TypeScript check of the script, Pest and Node unit tests
+bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
+tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips)
+tests/e2e/run.sh            # pages and browser checks, injected faults, expensive addresses
+tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater
 ```
 
 `modules/filterloadmore` is the core without CMS calls; `-wordpress` and `-joomla` add the choices to each CMS's query;

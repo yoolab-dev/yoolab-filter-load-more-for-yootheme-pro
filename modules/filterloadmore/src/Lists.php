@@ -20,7 +20,7 @@ final class Lists
 
     public function __construct(private readonly ListSource $source, private readonly Request $request) {}
 
-    /** @param array<string, mixed> $params */
+    /** @param array<mixed> $params */
     public function prerender(object $node, array $params): void
     {
         $this->source->forget();
@@ -31,12 +31,13 @@ final class Lists
 
             return;
         }
-        $query = $node->source->query ?? null;
-        if (!is_string($query->name ?? null)) {
+        $query = self::object(((array) ($node->source ?? []))['query'] ?? null);
+        $source = $query->name ?? null;
+        if (!is_string($source)) {
             return;
         }
 
-        $parent = $params['parent'] ?? null;
+        $parent = self::object($params['parent'] ?? null);
         $list = $this->lists[Request::id(((array) ($parent->props ?? []))['id'] ?? '')] ?? null;
         if ($list?->total !== null) {
             $list = null; // a second element with the same id: only the first one is the list
@@ -48,7 +49,16 @@ final class Lists
                 $list->chosen[$kind] = $mode === ListState::ONE ? array_slice($values, 0, 1) : $values;
             }
         }
-        $this->source->prepare($query->name, (array) ($query->arguments ?? []), $list);
+        $arguments = [];
+        foreach ((array) ($query->arguments ?? []) as $name => $value) {
+            $arguments[(string) $name] = $value;
+        }
+        $this->source->prepare($source, $arguments, $list);
+    }
+
+    private static function object(mixed $value): ?object
+    {
+        return is_object($value) ? $value : null;
     }
 
     public function rendered(object $node): void

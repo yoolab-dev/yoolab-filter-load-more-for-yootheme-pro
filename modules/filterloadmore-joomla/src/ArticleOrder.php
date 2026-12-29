@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FilterLoadMore\Joomla;
 
+use FilterLoadMore\Guard;
 use FilterLoadMore\OrderFields;
 use Joomla\Database\DatabaseQuery;
 use Joomla\Database\ParameterType;
@@ -20,7 +21,7 @@ final class ArticleOrder
     /** @param Source $source without a type: YOOtheme's container would resolve Source inside itself (HTTP 500) */
     public static function register($source): void
     {
-        $source->queryType(['fields' => ['customArticles' => OrderFields::config([['evaluate' => 'yootheme.builder.sources.articleOrderOptions']])]]);
+        Guard::run('order fields', static fn() => $source->queryType(['fields' => ['customArticles' => OrderFields::config([['evaluate' => 'yootheme.builder.sources.articleOrderOptions']])]]));
     }
 
     /**

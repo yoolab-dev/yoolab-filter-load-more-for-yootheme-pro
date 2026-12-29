@@ -4,8 +4,9 @@ They need YOOtheme Pro (commercial), so they run on a developer's machine only, 
 
 ```bash
 bin/build.sh all 0.0.0-dev
-tests/e2e/lab/setup.sh     # WordPress :8760, Joomla 6 :8761, Joomla 5.4 :8762 (PHP 8.3), YOOtheme Pro from ../yootheme/
-tests/e2e/run.sh           # everything below
+tests/e2e/lab/setup.sh     # WordPress :8840, Joomla 6 :8841, Joomla 5.4 :8842 (PHP 8.4), YOOtheme Pro from ../yootheme/
+tests/e2e/run.sh           # everything below except the stress and upgrade tests; BROWSER=firefox or webkit for another browser
+tests/e2e/upgrade.sh       # needs gh, to download the published release
 ```
 
 Every run **replaces all posts and articles** of the lab sites.
@@ -15,6 +16,10 @@ Every run **replaces all posts and articles** of the lab sites.
 | `pages.py <site> [version]` | Installs the package, creates 28 items and about 25 pages, and compares each page with the result computed from the seed: pages, filters, counts, choices, two lists, random order, all supported elements, sort fields, hostile addresses, `noindex`; the same list in YOOtheme templates (archives, single, search, 404), with friendly addresses and in a Builder widget or module; Joomla's view, progressive and page cache |
 | `browser.sh <site> browser` | A visitor: Load more, filters, keyboard, focus, Back, empty lists, two lists, page numbers, animations, masonry, lightbox, a failed request |
 | `browser.sh <site> editor` | An editor: hint in the preview, setting up a filter, "Then by", saving, the element picker |
+| `faults.sh <site>` | Makes one function of the plugin fail at a time, or hides a file, and expects the page with its list, no fatal error and one log line |
+| `load.sh <site>` | Adds 20,000 items and half a million tag entries, and expects every address within 2 seconds. Removes them again |
+| `stress.sh <site>` | A filtered page under load, with the plugin off and on in turns. Needs `stress.sh` of the `yootheme-plugin-repo` skill |
+| `upgrade.sh [site]` | The published release, this build over it, then a made-up later one through the CMS's own updater; a changed zip is refused |
 
 `<site>` is `wordpress`, `joomla` or `joomla54`. The browser scripts use `playwright-cli` in a session of their own.
 

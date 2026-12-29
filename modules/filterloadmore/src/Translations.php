@@ -13,10 +13,12 @@ final class Translations
 
     public function handle(): void
     {
-        $file = self::file((string) $this->translator->getLocale());
-        if ($file !== null) {
-            $this->translator->addResource($file);
-        }
+        Guard::run('translations', function (): void {
+            $file = self::file((string) $this->translator->getLocale());
+            if ($file !== null) {
+                $this->translator->addResource($file);
+            }
+        });
     }
 
     /** The exact locale, else another region of the same language (pt_PT uses pt_BR), else null: English. */

@@ -10,7 +10,7 @@ version = sys.argv[2] if len(sys.argv) > 2 else "0.0.0-dev"
 root = Path(__file__).resolve().parents[2]
 slug = "yoolab-filter-load-more-for-yootheme-pro"
 wordpress = site == "wordpress"
-port = {"wordpress": 8760, "joomla": 8761, "joomla54": 8762}[site]
+port = {"wordpress": 8840, "joomla": 8841, "joomla54": 8842}[site]
 base = f"http://localhost:{port}"
 package = root / "dist" / f"{slug}-{'wordpress' if wordpress else 'joomla'}-{version}.zip"
 if not package.is_file():
@@ -18,7 +18,7 @@ if not package.is_file():
 
 
 def dc(*args, data=None, user=None, service=site):
-    command = ["docker", "compose", "-f", root / "tests/e2e/lab/docker-compose.yml", "exec", "-T", *(["-u", user] if user else []), service, *args]
+    command = [root / "tests/e2e/lab/compose.sh", "exec", "-T", *(["-u", user] if user else []), service, *args]
     done = subprocess.run(command, input=data, capture_output=True)
     if done.returncode:
         sys.exit(f"e2e: {args[:3]} failed: {done.stdout.decode()[-500:]} {done.stderr.decode()[-500:]}")
@@ -112,6 +112,8 @@ if wordpress:
     evil = "\\&quot;evil\\&quot;"
     pages["author"] = layout(lst(), more(), {"type": "text", "props": {"content": f'<div id="{evil}">Nothing yet</div><div data-yoolab-list="{evil}">'
         '<a data-yoolab-go="set" data-yoolab-key="x" href="?rest_route=/wp/v2/pages&amp;slug=author-text">Read on</a></div>'}})
+    # A layout can name a taxonomy that the editor does not offer, or one that became private later.
+    pages["private"] = layout(flt("yoolab_internal"), flt(CAT), lst(), status())
     pages["alphanum"] = layout(lst(limit=28, **ties, order_alphanum=True))
 else:
     pages |= {
@@ -126,6 +128,8 @@ def seed_wordpress():
 $_SERVER['HTTP_HOST'] = 'localhost'; define('WP_ADMIN', true); require '/var/www/html/wp-load.php'; global $wpdb; wp_set_current_user(1);
 foreach (['file', 'plugin', 'misc', 'class-wp-upgrader'] as $f) { require_once ABSPATH . "wp-admin/includes/$f.php"; }
 $in = json_decode(base64_decode('%s'), true); $out = [];
+wp_mkdir_p(WPMU_PLUGIN_DIR); file_put_contents(WPMU_PLUGIN_DIR . '/yoolab-internal.php', "<?php add_action('init', fn() => register_taxonomy('yoolab_internal', 'post', ['public' => false]));");
+register_taxonomy('yoolab_internal', 'post', ['public' => false]);
 $up = new Plugin_Upgrader(new Automatic_Upgrader_Skin()); $ok = $up->install('/tmp/plugin.zip', ['overwrite_package' => true]);
 if ($ok !== true) { fwrite(STDERR, 'install failed'); exit(1); }
 if ($e = activate_plugin("{$in['slug']}/{$in['slug']}.php")) { fwrite(STDERR, $e->get_error_message()); exit(1); }
@@ -138,6 +142,7 @@ foreach (['category' => $in['cats'], 'post_tag' => $in['tags']] as $tax => $term
 foreach ($in['items'] as $a) {
     $id = wp_insert_post(['post_title' => $a['title'], 'post_status' => 'publish', 'post_date' => '2026-12-01 10:00:00', 'post_category' => [$ids[$a['cat']]]]);
     wp_set_object_terms($id, array_map(fn($t) => $ids[$t], $a['tags']), 'post_tag');
+    wp_set_object_terms($id, 'Confidential', 'yoolab_internal');
     $wpdb->update($wpdb->posts, ['comment_count' => $a['hits']], ['ID' => $id]);
     if ($a['rank'] !== null) { update_post_meta($id, 'rank', $a['rank']); }
 }
@@ -204,7 +209,7 @@ class Page:
         except urllib.error.HTTPError as error:
             response = error
         if response.status != code:
-            sys.exit(f"FAIL {url}: HTTP {response.status}")
+            sys.exit(f"FAIL {url[:200]}: HTTP {response.status}")
         self.url, self.area, self.code = response.url, area, code
         self.headers = response.headers
         self.html = response.read().decode()
@@ -358,7 +363,13 @@ script = re.findall(r'<script[^>]*lists\.js[^>]*>', first.html)
 check("lists.js once, only with controls", len(script) == 1 and "lists.js" not in alone.html, str(script))
 check("no PHP messages", not re.search(r"(Warning|Notice|Deprecated|Fatal error)</b>:|on line <b>", first.html))
 
+long = {"main": first, "a long value": Page(f"{first.url}&z={chr(39) * 7000}"), "many parameters": Page(first.url + "&a" * 3500)}
+check("a long address does not make a long page", max(len(page.html) for page in long.values()) < len(first.html) + 100_000, str({name: len(page.html) for name, page in long.items()}))
+check("its links still work", all(page.follow("Load more").items == order[3:6] for page in long.values()))
+
 if wordpress:
+    private = get("private", yoolab_internal="confidential")
+    check("the names of a private taxonomy stay private", "Confidential" not in private.main and private.choices(CAT) != [], private.main)
     check("alphanumeric first field, then title", get("alphanum").items == order, str(get("alphanum").items))
 else:
     expect("editor's tag (IN) and the visitor's", get("editor-tag", tag="202"), by(tag("even", "third"), *T))

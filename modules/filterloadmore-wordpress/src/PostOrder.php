@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FilterLoadMore\Wordpress;
 
+use FilterLoadMore\Guard;
 use FilterLoadMore\OrderFields;
 use YOOtheme\Builder\Source;
 use YOOtheme\Builder\Wordpress\Source\Helper;
@@ -23,17 +24,23 @@ final class PostOrder
     /** @param Source $source without a type: YOOtheme's container would resolve Source inside itself (HTTP 500) */
     public static function register($source): void
     {
-        foreach (Helper::getPostTypes() as $type) {
-            $base = Helper::getBase($type);
-            $options = [['evaluate' => 'yootheme.builder.sources.postTypeOrderOptions'], ['evaluate' => "yootheme.builder.sources['{$type->name}OrderOptions']"]];
-            // YOOtheme registers these types only when the Query type is built, so ours must wait for the same moment.
-            $source->queryType(static function () use ($source, $base, $options): array {
-                // YOOtheme's Order row is at 60, its next field at 70.
-                $source->objectType(Str::camelCase([$base, 'Query'], true), static fn(): array => ['fields' => [self::field($base) => OrderFields::config($options, 61)]]);
+        Guard::run('order fields', static function () use ($source): void {
+            foreach (Helper::getPostTypes() as $type) {
+                $base = Helper::getBase($type);
+                $options = [['evaluate' => 'yootheme.builder.sources.postTypeOrderOptions'], ['evaluate' => "yootheme.builder.sources['{$type->name}OrderOptions']"]];
+                // YOOtheme registers these types only when the Query type is built, so ours must wait for the same moment.
+                $source->queryType(static function () use ($source, $base, $options): array {
+                    Guard::run('order fields', static function () use ($source, $base, $options): void {
+                        // Built here, not in the closure: YOOtheme calls that one later, outside this guard.
+                        // YOOtheme's Order row is at 60, its next field at 70.
+                        $fields = [self::field($base) => OrderFields::config($options, 61)];
+                        $source->objectType(Str::camelCase([$base, 'Query'], true), static fn(): array => ['fields' => $fields]);
+                    });
 
-                return [];
-            });
-        }
+                    return [];
+                });
+            }
+        });
     }
 
     /** The name of the "Custom Posts" source of a post type. */
@@ -49,7 +56,7 @@ final class PostOrder
      */
     public static function sql(array $args): string
     {
-        global $wpdb;
+        $wpdb = self::db();
         $sql = '';
         foreach (OrderFields::chosen($args) as [$order, $direction]) {
             if (isset(self::COLUMNS[$order])) {
@@ -63,5 +70,12 @@ final class PostOrder
         }
 
         return $sql;
+    }
+
+    public static function db(): \wpdb
+    {
+        global $wpdb;
+
+        return $wpdb instanceof \wpdb ? $wpdb : throw new \LogicException('WordPress has no database object');
     }
 }
