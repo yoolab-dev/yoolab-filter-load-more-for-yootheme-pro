@@ -43,12 +43,13 @@ final class ArticleLists implements ListSource
 
     public function accept(string $kind, array $values): array
     {
-        $ids = array_map(intval(...), array_values(array_filter($values, static fn(string $value): bool => ctype_digit($value) && strlen($value) < 10)));
+        // Unique as numbers: "5" and "05" are one tag, and filter() counts them.
+        $ids = array_unique(array_map(intval(...), array_filter($values, static fn(string $value): bool => ctype_digit($value) && strlen($value) < 10)));
         if ($ids === [] || !in_array($kind, [self::CATEGORY, self::TAG], true)) {
             return [];
         }
         $query = $this->db->createQuery()->select('id')->from($kind === self::TAG ? '#__tags' : '#__categories')
-            ->where('published = 1')->whereIn('id', $ids)->whereIn('access', self::levels());
+            ->where('published = 1')->whereIn('id', array_values($ids))->whereIn('access', self::levels());
 
         return array_map(strval(...), array_values(array_intersect($ids, array_map(intval(...), $this->db->setQuery($query)->loadColumn()))));
     }
@@ -108,9 +109,14 @@ final class ArticleLists implements ListSource
         }
 
         $tags = array_map(intval(...), $chosen[self::TAG] ?? []);
-        foreach ($tags === [] ? [] : (($modes[self::TAG] ?? '') === ListState::ALL ? array_chunk($tags, 1) : [$tags]) as $ids) {
+        if ($tags !== []) {
+            // One subquery that stands on its own, also when all tags are required: one per tag, or a lookup per article, keeps
+            // the database busy for minutes on a large site, because Joomla's tag map has no index by article alone.
             $tagged = $this->db->createQuery()->select('content_item_id')->from('#__contentitem_tag_map')
-                ->where("type_alias = 'com_content.article'")->where('tag_id IN (' . implode(',', $query->bindArray($ids)) . ')');
+                ->where("type_alias = 'com_content.article'")->where('tag_id IN (' . implode(',', $query->bindArray($tags)) . ')');
+            if (count($tags) > 1 && ($modes[self::TAG] ?? '') === ListState::ALL) {
+                $tagged->group('content_item_id')->having('COUNT(DISTINCT tag_id) = ' . count($tags));
+            }
             $query->andWhere("a.id IN ({$tagged})");
         }
     }
@@ -125,8 +131,13 @@ final class ArticleLists implements ListSource
         $this->filter($query, $list->limitsFor($kind), $list->modes);
         $query->clear('select')->clear('order');
         if ($kind === self::TAG) {
-            $query->select('DISTINCT yoolabKind.id, yoolabKind.title')
-                ->innerJoin("#__contentitem_tag_map AS yoolabMap ON yoolabMap.content_item_id = a.id AND yoolabMap.type_alias = 'com_content.article'")
+            // The list's articles first, in a table of their own: joined directly, the tag map is read again for every article.
+            $articles = (string) $query->select('DISTINCT a.id')->setLimit(0, 0);
+            foreach (['select', 'from', 'join', 'where', 'group', 'having'] as $clause) {
+                $query->clear($clause); // the bound values stay
+            }
+            $query->select('DISTINCT yoolabKind.id, yoolabKind.title')->from("({$articles}) AS yoolabItem")
+                ->innerJoin("#__contentitem_tag_map AS yoolabMap ON yoolabMap.content_item_id = yoolabItem.id AND yoolabMap.type_alias = 'com_content.article'")
                 ->innerJoin('#__tags AS yoolabKind ON yoolabKind.id = yoolabMap.tag_id')->order('yoolabKind.title');
         } elseif ($kind === self::CATEGORY) {
             $query->select('DISTINCT yoolabKind.id, yoolabKind.title, yoolabKind.lft')
@@ -134,7 +145,8 @@ final class ArticleLists implements ListSource
         } else {
             return [];
         }
-        $query->andWhere('yoolabKind.published = 1')->andWhere('yoolabKind.access IN (' . implode(',', $query->bindArray(self::levels())) . ')');
+        $visible = 'yoolabKind.published = 1 AND yoolabKind.access IN (' . implode(',', $query->bindArray(self::levels())) . ')';
+        $kind === self::TAG ? $query->where($visible) : $query->andWhere($visible);
 
         return $this->db->setQuery($query->setLimit(self::MAX_CHOICES, 0))->loadAssocList('id', 'title');
     }

@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-29
+
+### Security
+
+Everyone who uses 0.1.0 should update. No unpublished, private or restricted items were shown.
+
+- **Any visitor could slow the site down or take it offline**, without logging in. On a large site with many tags, one
+  filter address kept the database busy: more than two minutes on Joomla and over two seconds on WordPress in a test with
+  20,000 items. Repeated requests could use up the server. The same addresses now take about a second or less in that test.
+- **Any visitor could make the server send very large pages.** Every link of a filter repeats the address, so a long
+  address made a page with many choices grow from kilobytes to megabytes, and page caches stored each copy. The links now
+  repeat only a limited part of the address.
+- **WordPress: a filter could show the names of private terms.** This needs a page whose filter names a taxonomy that the
+  site does not show to visitors, for example one made private later. Such a filter is now empty.
+
+**What to do.** WordPress: 0.1.0 does not look for updates, so download the new zip, upload it under *Plugins → Add Plugin →
+Upload Plugin* and choose to replace the current version. Joomla: *System → Update → Extensions*. Your pages and settings stay
+as they are. Then clear your page cache.
+
 ## [0.1.0] - 2026-12-28
 
 First release, for WordPress and Joomla. Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.

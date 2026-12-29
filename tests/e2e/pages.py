@@ -363,6 +363,7 @@ if wordpress:
 else:
     expect("editor's tag (IN) and the visitor's", get("editor-tag", tag="202"), by(tag("even", "third"), *T))
     expect("editor's tag (NOT IN), start 3, visitor's tag", get("editor-not", tag="202"), by([a for a in tag("third") if "even" not in a["tags"]], *T), start=2)
+    expect("all of 201 and 0201, which is the same tag", get("main", tag="201,0201"), by(tag("even"), *K))
     expect("a category outside the editor's is no way in", get("main", category="2"), [])
     # Joomla's view cache on: each page must keep its own items, and the script.
     joomla_cache(2)

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FilterLoadMore\Request;
+use FilterLoadMore\View;
 
 it('accepts only ids that fit a parameter name', function (mixed $id, string $expected) {
     expect(Request::id($id))->toBe($expected);
@@ -49,3 +50,19 @@ it('builds addresses from the current one', function (string $uri, int $page, ar
     'absolute request line of a proxy' => ['http://host:80/news?x=1', 2, [], '/news?x=1&yl_events_page=2'],
     'no path' => ['', 1, [], '/'],
 ]);
+
+it('keeps links short, whatever the current address', function (string $uri, string $expected) {
+    $request = new Request([], $uri);
+    $links = implode('', array_map(static fn(int $page): string => View::link($request->url('events', $page, []), 'x', 'replace', 'x'), range(1, 200)));
+
+    expect(strlen($links))->toBeLessThan(200 * 2200)->and($request->url('events', 2, []))->toBe($expected);
+})->with([
+    'one long value' => ['/news/?p=5&z=' . str_repeat('x', 7900) . '&q=1', '/news/?p=5&q=1&yl_events_page=2'],
+    'a value that grows when it is escaped' => ['/news/?p=5&z=' . str_repeat("'", 1900), '/news/?p=5&yl_events_page=2'],
+    'many parameters' => ['/news/?p=5' . str_repeat('&a', 3900), '/news/?p=5' . str_repeat('&a', 332) . '&yl_events_page=2'],
+    'a long path: the same page' => ['/' . str_repeat('x', 7900) . '?p=5', '?p=5&yl_events_page=2'],
+]);
+
+it('links to the same page without parameters when its path is long', function () {
+    expect((new Request([], '/' . str_repeat('x', 7900)))->url('events', 1, []))->toBe('?');
+});
