@@ -43,12 +43,13 @@ final class ArticleLists implements ListSource
 
     public function accept(string $kind, array $values): array
     {
-        $ids = array_map(intval(...), array_values(array_filter($values, static fn(string $value): bool => ctype_digit($value) && strlen($value) < 10)));
+        // Unique as numbers: "5" and "05" are one tag, and filter() counts them.
+        $ids = array_unique(array_map(intval(...), array_filter($values, static fn(string $value): bool => ctype_digit($value) && strlen($value) < 10)));
         if ($ids === [] || !in_array($kind, [self::CATEGORY, self::TAG], true)) {
             return [];
         }
         $query = $this->db->createQuery()->select('id')->from($kind === self::TAG ? '#__tags' : '#__categories')
-            ->where('published = 1')->whereIn('id', $ids)->whereIn('access', self::levels());
+            ->where('published = 1')->whereIn('id', array_values($ids))->whereIn('access', self::levels());
 
         return array_map(strval(...), array_values(array_intersect($ids, array_map(intval(...), $this->db->setQuery($query)->loadColumn()))));
     }
