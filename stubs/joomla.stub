@@ -138,6 +138,8 @@ namespace Joomla\Database {
         /** @param list<int> $keyValues */
         public function whereIn(string $keyName, array $keyValues): static {}
         public function order(string $columns): static {}
+        public function group(string $columns): static {}
+        public function having(string $conditions): static {}
         public function clear(?string $clause = null): static {}
         public function setLimit(int $limit = 0, int $offset = 0): static {}
         public function quoteName(string $name): string {}

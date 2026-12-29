@@ -200,9 +200,10 @@ final class PostLists implements ListSource
                 "SELECT DISTINCT t.slug, t.name FROM {$wpdb->terms} t
                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id AND tt.taxonomy = %s
                 INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
-                WHERE tr.object_id IN (",
+                INNER JOIN (",
                 $taxonomy,
-            ) . $ids . ') ORDER BY t.name LIMIT ' . self::MAX_CHOICES,
+                // A table of its own: as "object_id IN (…)" one filter took seconds on a site with 20,000 posts.
+            ) . $ids . ') yoolab ON yoolab.ID = tr.object_id ORDER BY t.name LIMIT ' . self::MAX_CHOICES,
         );
         // phpcs:enable
 
