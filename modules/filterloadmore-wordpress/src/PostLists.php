@@ -189,7 +189,8 @@ final class PostLists implements ListSource
     private static function choices(string $taxonomy, ListState $list, array $base): array
     {
         global $wpdb;
-        $ids = self::ids($base, $list->limitsFor($taxonomy), $list->modes);
+        // The editor offers public taxonomies only, but a saved layout can name any, and a taxonomy can become private later.
+        $ids = is_taxonomy_viewable($taxonomy) ? self::ids($base, $list->limitsFor($taxonomy), $list->modes) : '';
         if ($ids === '') {
             return [];
         }
