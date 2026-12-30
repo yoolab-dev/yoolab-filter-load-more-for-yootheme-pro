@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # What a visitor sees when the plugin breaks: the page with its list, and one log line for the owner. Each fault is
-# thrown at the start of one of the plugin's own functions, in the lab's copy, and undone again, also when the script stops.
+# thrown at the start of one of the plugin's own functions, or a file is missing or cut short, in the lab's copy. All of it
+# is undone again, also when the script stops.
 #
 # Usage: tests/e2e/faults.sh <wordpress|joomla|joomla54>   (after pages.py, which installs the plugin and the pages)
 set -euo pipefail
@@ -12,7 +13,7 @@ adapter="modules/filterloadmore-$([[ $site == wordpress ]] && echo wordpress || 
 filtered="$(page_url "$site" main)&yl_events_category=$(choice "$site")"
 
 repair() { # puts every changed or hidden file back
-    compose exec -T "$site" sh -c "find $plugin -name '*.fault' | while read -r f; do mv \"\$f\" \"\${f%.fault}\"; done"
+    compose exec -T "$site" sh -c "find $plugin -depth -name '*.fault' | while read -r f; do rm -rf \"\${f%.fault}\"; mv \"\$f\" \"\${f%.fault}\"; done"
 }
 trap repair EXIT
 inject() { # <file> <function>
@@ -24,6 +25,7 @@ inject() { # <file> <function>
         rename($file, "$file.fault"); file_put_contents($file, $code);' "$plugin/$1" "$2"
 }
 hide() { compose exec -T "$site" mv "$plugin/$1" "$plugin/$1.fault"; }
+cut_short() { compose exec -T "$site" sh -c "mv '$plugin/$1' '$plugin/$1.fault' && head -c \$((\$(wc -c <'$plugin/$1.fault') / 2)) '$plugin/$1.fault' >'$plugin/$1'"; }
 page() { curl -s -w '\nstatus=%{http_code}' "$1"; }
 # shellcheck disable=SC2329 # called through check
 served() { has "$1" status=200 && has "$1" '</html>' && [ "$(items "$1")" = 3 ] && lacks "$1" 'Fatal error' && lacks "$1" 'injected fault'; }
@@ -66,15 +68,32 @@ for fault in "${faults[@]}"; do
     repair
 done
 
-for file in autoload.php modules/filterloadmore/bootstrap.php "$adapter/bootstrap.php" modules/filterloadmore/src/Guard.php; do # an update that stopped halfway
-    since="$(now)"
-    hide "$file"
+gone() { # <what happened>: nothing of the plugin is on the page, and the owner hears why
+    local out log since
     sleep 3
-    check "$site without $file: the page has its list" served "$(page "$filtered")"
+    since="$(now)"
+    out="$(page "$filtered")"
+    check "$site $1: the page has its list" served "$out"
+    check "$site $1: no controls" lacks "$(main_part "$out")" data-yoolab-
+    check "$site $1: no script" lacks "$out" assets/lists.js
+    check "$site $1: not marked as filtered" lacks "$(curl -sI "$filtered" | tr '[:upper:]' '[:lower:]')" x-robots-tag
     sleep 1
-    check "$site without $file: the log names it" has "$(log_since "$site" "$since")" 'Missing file'
-    [[ "$site" != wordpress ]] || check "$site without $file: the owner is told" has "$(wp --user=admin eval 'do_action("admin_notices");')" 'could not start'
+    log="$(log_since "$site" "$since")"
+    check "$site $1: the log names it" has "$log" '"where":"boot"'
+    check "$site $1: no fatal error" lacks "$log" 'PHP Fatal'
+    [[ "$site" != wordpress ]] || check "$site $1: the owner is told" has "$(wp --user=admin eval 'do_action("admin_notices");')" 'could not start'
     repair
+}
+mapfile -t files < <(cd "$root" && find modules/filterloadmore "$adapter" -name '*.php' ! -name Updates.php | sort)
+files+=(autoload.php)
+[[ "$site" == wordpress ]] || files+=(src/Extension/FilterLoadMore.php)
+for file in "${files[@]}" modules/filterloadmore/assets/lists.js modules; do # an update that stopped halfway
+    hide "$file"
+    gone "without $file"
+done
+for file in "${files[@]}"; do
+    cut_short "$file"
+    gone "with half of $file"
 done
 sleep 3
 check "$site repaired: filtered again" has "$(page "$filtered")" '3 of 10'

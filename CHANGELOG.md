@@ -2,11 +2,19 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-30
 
 ### Changed
 
+- **WordPress 6.7 or newer is required** (it was 6.4).
 - **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
+
+### Fixed
+
+- **An update that stopped halfway leaves nothing of the plugin on the page.** With one file cut short, a page could keep a part
+  of the plugin that did not work. Now the plugin checks all of its files first: visitors see YOOtheme's own list, and the PHP
+  error log names the file.
+- **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
 
 ## [0.2.0] - 2026-12-29
 

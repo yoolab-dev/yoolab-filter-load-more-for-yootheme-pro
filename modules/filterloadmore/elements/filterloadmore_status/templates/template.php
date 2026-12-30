@@ -39,3 +39,4 @@ echo Guard::run('status', function () use ($props, $attrs) {
     // The status region stays in the page and only its text changes, or screen readers would not announce it.
     return $el($props, $attrs, '<span role="status" data-yoolab-text>' . View::escape($text) . '</span><span data-yoolab-swap>' . $link . '</span>');
 }, '');
+// end

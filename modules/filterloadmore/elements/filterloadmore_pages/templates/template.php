@@ -51,3 +51,4 @@ echo Guard::run('pages', function () use ($props, $attrs) {
 
     return $el($props, $attrs, '<div data-yoolab-swap>' . $content . '</div>');
 }, '');
+// end
