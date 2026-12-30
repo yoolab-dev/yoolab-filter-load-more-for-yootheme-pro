@@ -4,11 +4,12 @@
  * Plugin URI: https://github.com/yoolab-dev/yoolab-filter-load-more-for-yootheme-pro
  * Description: Filters, Load more and page numbers for YOOtheme Pro's own dynamic lists, and ordering by several fields. Not affiliated with YOOtheme GmbH.
  * Version: {{VERSION}}
- * Author: Lucas C.S.
- * Author URI: https://github.com/lucascouts
+ * Author: Yoolab
+ * Author URI: https://yoolab.dev
  * License: MIT
+ * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-filter-load-more-for-yootheme-pro
- * Requires at least: 6.4
+ * Requires at least: 6.7
  * Requires PHP: 8.4
  * Update URI: https://github.com/yoolab-dev/yoolab-filter-load-more-for-yootheme-pro
  */
@@ -43,14 +44,16 @@ add_action('after_setup_theme', function () {
     }
 
     try {
-        foreach (['/autoload.php', '/modules/filterloadmore/bootstrap.php', '/modules/filterloadmore-wordpress/bootstrap.php'] as $file) {
-            // Requiring a missing file ends the request; no catch would see it.
-            is_file(__DIR__ . $file) || throw new \RuntimeException('Missing file: ' . $file);
-        }
+        // Requiring a missing file ends the request; no catch would see it. autoload.php checks the others.
+        is_file(__DIR__ . '/autoload.php') || throw new \RuntimeException('Missing file: autoload.php');
         require_once __DIR__ . '/autoload.php';
-        class_exists(\FilterLoadMore\Guard::class) || throw new \RuntimeException('Missing file: Guard.php');
 
         \YOOtheme\Application::getInstance()->load(__DIR__ . '/modules/{filterloadmore,filterloadmore-wordpress}/bootstrap.php');
+
+        // Directly, not through YOOtheme's 'filters': it would build WP objects of its own for typed parameters.
+        $filtered = static fn(): bool => \FilterLoadMore\Request::current()->isFiltered();
+        add_filter('wp_robots', static fn(array $robots): array => \FilterLoadMore\Guard::run('robots', static fn(): array => $filtered() ? wp_robots_no_robots($robots) : $robots, $robots));
+        add_filter('wp_headers', static fn(array $headers): array => \FilterLoadMore\Guard::run('headers', static fn(): array => $filtered() ? ['X-Robots-Tag' => 'noindex, follow'] + $headers : $headers, $headers));
     } catch (\Throwable $e) {
         // A damaged installation: the site goes on without the plugin. No class of ours can be relied on here.
         error_log('filterloadmore ' . json_encode(['event' => 'failed', 'level' => 'error', 'where' => 'boot', 'error' => $e::class, 'message' => $e->getMessage(), 'at' => basename($e->getFile()) . ':' . $e->getLine()], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));

@@ -36,12 +36,9 @@ final class FilterLoadMore extends CMSPlugin implements SubscriberInterface
 
         $root = dirname(__DIR__, 2);
         try {
-            foreach (['/autoload.php', '/modules/filterloadmore/bootstrap.php', '/modules/filterloadmore-joomla/bootstrap.php'] as $file) {
-                // Requiring a missing file ends the request; no catch would see it.
-                is_file($root . $file) || throw new \RuntimeException('Missing file: ' . $file);
-            }
+            // Requiring a missing file ends the request; no catch would see it. autoload.php checks the others.
+            is_file($root . '/autoload.php') || throw new \RuntimeException('Missing file: autoload.php');
             require_once $root . '/autoload.php';
-            class_exists(Guard::class) || throw new \RuntimeException('Missing file: Guard.php');
 
             Application::getInstance()->load($root . '/modules/{filterloadmore,filterloadmore-joomla}/bootstrap.php');
             $this->ready = true;

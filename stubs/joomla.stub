@@ -24,8 +24,6 @@ namespace Joomla\DI {
 }
 
 namespace Joomla\Event {
-    interface DispatcherInterface {}
-
     interface SubscriberInterface
     {
         /** @return array<string, string|array{0: string, 1: int}> */
@@ -72,7 +70,7 @@ namespace Joomla\CMS\Plugin {
     abstract class CMSPlugin implements \Joomla\CMS\Extension\PluginInterface
     {
         /** @param array<mixed> $config */
-        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function __construct(array $config = []) {}
         public function setApplication(\Joomla\CMS\Application\CMSApplication $application): void {}
         protected function getApplication(): ?\Joomla\CMS\Application\CMSApplication {}
     }
