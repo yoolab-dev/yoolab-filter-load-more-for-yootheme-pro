@@ -11,9 +11,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Fixed
 
-- **An update that stopped halfway leaves nothing of the plugin on the page.** With one file cut short, a page could keep a part
-  of the plugin that did not work. Now the plugin checks all of its files first: visitors see YOOtheme's own list, and the PHP
-  error log names the file.
+- **An update that stopped halfway no longer costs the page its list.** With one file of the plugin cut short, the list could
+  disappear from the page, or the page kept the plugin's script and its "noindex" without the controls. Now the plugin checks all
+  of its files first: visitors see YOOtheme's own list, and the PHP error log names the file.
 - **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
 
 ## [0.2.0] - 2026-12-29
