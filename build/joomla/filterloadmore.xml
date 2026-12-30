@@ -7,6 +7,7 @@
     <version>{{VERSION}}</version>
     <description>Filters, Load more and page numbers for YOOtheme Pro's own dynamic lists, and ordering by several fields. Not affiliated with YOOtheme GmbH.</description>
     <creationDate>{{DATE}}</creationDate>
+    <copyright>(C) 2026 Yoolab</copyright>
     <license>MIT</license>
     <namespace path="src">Joomla\Plugin\System\FilterLoadMore</namespace>
     <scriptfile>script.php</scriptfile>
