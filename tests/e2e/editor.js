@@ -11,8 +11,13 @@ async page => {
   // The builder lays a link over the label of each element, so Playwright's own click calls the label covered.
   const press = async locator => {
     await locator.waitFor();
-    await page.waitForTimeout(800); // the panel slides in
-    const box = await locator.boundingBox();
+    let box, calm = 0;
+    while (calm < 5) { // the panel slides in: press where it came to rest
+      await page.waitForTimeout(100);
+      const now = await locator.boundingBox();
+      calm = now && JSON.stringify(now) === JSON.stringify(box) ? calm + 1 : 0;
+      box = now;
+    }
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   const builder = async () => {
@@ -42,10 +47,17 @@ async page => {
   });
 
   await page.goto(login.url);
-  await page.locator(login.user).fill('admin');
-  await page.locator(login.password).fill('yootheme-local-123');
+  for (let tries = 0; tries < 30; tries++) {
+    await page.locator(login.user).fill('admin');
+    await page.locator(login.password).fill('yootheme-local-123');
+    if ((await page.locator(login.user).inputValue()) === 'admin' && (await page.locator(login.password).inputValue()) === 'yootheme-local-123') break;
+    await page.waitForTimeout(100);
+  }
   await page.locator(login.submit).click();
-  await page.waitForLoadState('networkidle');
+  await page.locator(login.user).waitFor({ state: 'detached', timeout: 30000 });
+  // WordPress puts the focus into the user field 200 ms after the page was read, and text typed then lands in the wrong
+  // field: fill until both fields hold their text. Then wait for the form to be gone, not for a quiet network: WebKit
+  // calls the page loaded before the redirect.
 
   await builder();
   await preview.getByText('Set the List ID').first().waitFor();
