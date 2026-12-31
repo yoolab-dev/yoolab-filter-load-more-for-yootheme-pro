@@ -78,11 +78,12 @@ For developers: after each change the page fires `yoolab:list` on `document`, wi
 ## Development
 
 ```bash
-composer install && npm ci  # npm: only the type checker, nothing of it is shipped
+composer install && npm ci  # npm: the type checker and axe-core, nothing of it is shipped
 composer check              # pint, PHPStan level 10 (PHP 8.4), TypeScript check of the script, Pest and Node unit tests
 bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
-tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips)
-tests/e2e/run.sh            # pages and browser checks, injected faults, expensive addresses
+tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips); two more on the newest PHP
+tests/e2e/run.sh            # pages, a visitor, the keyboard and axe-core, the editor, injected faults, expensive addresses;
+                            # PHP must report nothing about the plugin
 tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater
 ```
 

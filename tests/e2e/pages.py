@@ -104,6 +104,24 @@ lightbox["props"] |= {"lightbox": True}
 lightbox["children"][0]["props"] = {"image": "images/none.png"}
 lightbox["children"][0]["source"]["props"]["link"] = {"name": "title", "filters": {"before": "images/", "after": ".png"}}  # UIkit counts equal links once
 pages["lightbox"] = layout(lightbox, more(), status())
+# For a11y.e2e.js: every control, a list with a link in each item, and the same UIkit components as an author writes them, which
+# show what the theme's own colours are.
+MEASURE = ('<div id="measure"><ul class="uk-subnav uk-subnav-pill"><li class="uk-active"><a href="#measure">Pill, chosen</a></li><li><a href="#measure">Pill</a></li></ul>'
+    '<ul class="uk-tab"><li class="uk-active"><a href="#measure">Tab, chosen</a></li><li><a href="#measure">Tab</a></li></ul>'
+    '<ul class="uk-pagination"><li><a href="#measure">Page</a></li><li class="uk-active"><span>Page, this one</span></li><li class="uk-disabled"><span>Gap</span></li></ul>'
+    '<p><a class="uk-button uk-button-default" href="#measure">Button</a></p></div>')
+
+
+def linked(**arguments):
+    list_ = lst(**arguments)
+    list_["props"] |= {"title_link": True, "link_text": ""}
+    list_["children"][0]["source"]["props"]["link"] = {"name": "link"}
+    return list_
+
+
+measure = {"type": "text", "props": {"content": MEASURE}}
+pages["a11y"] = layout(flt(CAT), flt(TAG, "all", style="tab"), status(), linked(), more(), measure)
+pages["a11y-numbers"] = layout(linked(limit=2), more(variant="numbers", label="Pages of events"), status(), measure)
 # For editor.js: a new filter that is not set up yet, and a source on an element of its own.
 pages["editor"] = layout(flt("", id_=""), status(), lst(), {"type": "headline", "props": {"title_element": "h3"}, "source": {"query": {"name": QUERY, "arguments": {
     "limit": 4, "order": HITS, "order_direction": "DESC"} | ({} if wordpress else {"catid": ["101", "102", "103"]})}, "props": {"content": {"name": "title"}}}})
