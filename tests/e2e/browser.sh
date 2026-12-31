@@ -5,7 +5,7 @@
 # Usage: tests/e2e/browser.sh [wordpress|joomla|joomla54|all] [browser|editor|both]   needs playwright-cli (PLAYWRIGHT_CLI overrides its path)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cli="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
+cli="${PLAYWRIGHT_CLI:-playwright-cli}"
 session=filter-load-more
 target="${1:-all}"
 [[ "$target" =~ ^(wordpress|joomla|joomla54|all)$ ]] || { echo "browser: unknown target '$target'" >&2; exit 2; }
