@@ -31,7 +31,10 @@ async main => {
       // How an element looks where a focus can show: on itself and around it.
       window.e2eLook = el => [el, el.parentElement].filter(Boolean).map(e => {
         const s = getComputedStyle(e);
-        return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.boxShadow, s.borderTopColor, s.borderBottomColor, s.borderBottomWidth, s.backgroundColor, s.color, s.textDecorationLine].join(' ');
+        // Only lines that are drawn: a theme's :focus rule also moves the offset of an outline that is not there.
+        const line = (style, width, ...more) => (style === 'none' || parseFloat(width) === 0 ? 'none' : [style, width, ...more].join(' '));
+        return [line(s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset), line(s.borderTopStyle, s.borderTopWidth, s.borderTopColor),
+          line(s.borderBottomStyle, s.borderBottomWidth, s.borderBottomColor), s.boxShadow, s.backgroundColor, s.color, s.textDecorationLine].join(' ');
       }).join(' | ');
       window.e2eName = el => (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     });
@@ -134,8 +137,10 @@ async main => {
       }
     });
     const link = text => page.locator(`${CONTROL} a[data-yoolab-go]`).filter({ hasText: new RegExp(`^${text}$`) }).first();
-    const on = target => target.evaluate(el => document.activeElement === el).catch(() => false);
+    const on = target => target.evaluate(el => document.activeElement === el, null, { timeout: 1000 }).catch(() => false);
     const reach = async (target, label, keys = ['Tab', 'Shift+Tab'], most = 60) => {
+      // Without it no key can reach it, and each look at it would wait: end here.
+      if (await target.count() === 0) throw new Error(`${label}: there is no such control`);
       for (const key of keys) {
         for (let n = 0; n < most && !await on(target); n++) {
           await page.keyboard.press(key);
