@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **WordPress 7.2 or newer is required** (it was 6.7): only the newest WordPress version is supported from now on. A site
+  below it keeps the version it has and gets no more updates of this plugin, security fixes included, until WordPress is
+  updated. Joomla (5.4.12 on Joomla 5, 6.2.2 on Joomla 6) and PHP 8.4 stay.
+- **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
+  offered it and then refused by the installer.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed
