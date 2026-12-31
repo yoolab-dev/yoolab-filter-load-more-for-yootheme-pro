@@ -63,7 +63,7 @@ final class PostOrder
                 $sql .= ", {$wpdb->posts}." . self::COLUMNS[$order] . " {$direction}";
             } elseif (str_starts_with($order, 'field:') && $order !== 'field:') {
                 // A subquery, not a join: a post without the field stays in the list.
-                $sql .= $wpdb->prepare(", (SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = {$wpdb->posts}.ID AND meta_key = %s LIMIT 1)", substr($order, 6)) . " {$direction}";
+                $sql .= $wpdb->prepare(', (SELECT meta_value FROM %i WHERE post_id = %i.ID AND meta_key = %s LIMIT 1)', $wpdb->postmeta, $wpdb->posts, substr($order, 6)) . " {$direction}";
             } else {
                 break;
             }

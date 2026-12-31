@@ -8,6 +8,7 @@ use FilterLoadMore\Guard;
 use FilterLoadMore\ListSource;
 use FilterLoadMore\ListState;
 use FilterLoadMore\OrderFields;
+use FilterLoadMore\Typed;
 use YOOtheme\Builder\Wordpress\Source\Helper;
 
 defined('ABSPATH') || exit;
@@ -24,7 +25,7 @@ final class PostLists implements ListSource
     /** @var array{type: string, args: array<string, mixed>, list: ?ListState}|null the query that comes next */
     private ?array $next = null;
 
-    /** @var \WeakMap<\WP_Query, array{order: string, start: int, limit: int<1, max>, base: array<string, mixed>, list: ?ListState}> */
+    /** @var \WeakMap<\WP_Query, array{order: string, start: int, limit: int<1, max>, base: array<mixed>, list: ?ListState}> */
     private \WeakMap $running;
 
     /** @var array<string, string>|null source name => post type */
@@ -87,8 +88,8 @@ final class PostLists implements ListSource
         $this->next = null;
 
         $order = PostOrder::sql($args);
-        $limit = max(1, self::int($args['limit'] ?? 10));
-        $start = max(0, self::int($args['offset'] ?? 0));
+        $limit = max(1, Typed::int($args['limit'] ?? 10));
+        $start = max(0, Typed::int($args['offset'] ?? 0));
         $base = $query->query_vars;
         $changes = [];
         if ($list !== null) {
@@ -125,7 +126,7 @@ final class PostLists implements ListSource
         $run = $this->running[$query] ?? null;
         if ($run !== null && $run['list'] !== null) {
             ['list' => $list, 'base' => $base] = $run;
-            $list->loaded(self::int($found) - $run['start'], $run['limit'], static fn(string $kind): array => self::choices($kind, $list, $base));
+            $list->loaded(Typed::int($found) - $run['start'], $run['limit'], static fn(string $kind): array => self::choices($kind, $list, $base));
         }
 
         return $found;
@@ -151,7 +152,7 @@ final class PostLists implements ListSource
      * SQL for the ids of all posts a list could show. Built by WordPress, not run: as a subquery it spares a large site from
      * sending thousands of ids around.
      *
-     * @param array<string, mixed> $base
+     * @param array<mixed> $base
      * @param array<string, list<string>> $chosen
      * @param array<string, string> $modes
      */
@@ -195,7 +196,7 @@ final class PostLists implements ListSource
     /**
      * The terms of the posts that the list could show, so that no choice leads to an empty list.
      *
-     * @param array<string, mixed> $base
+     * @param array<mixed> $base
      *
      * @return array<int|string, string>
      */
@@ -211,11 +212,14 @@ final class PostLists implements ListSource
         // phpcs:disable WordPress.DB -- $ids is SQL that WP_Query has just prepared
         $rows = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT DISTINCT t.slug, t.name FROM {$wpdb->terms} t
-                INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id AND tt.taxonomy = %s
-                INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
-                INNER JOIN (",
+                'SELECT DISTINCT t.slug, t.name FROM %i t
+                INNER JOIN %i tt ON tt.term_id = t.term_id AND tt.taxonomy = %s
+                INNER JOIN %i tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+                INNER JOIN (',
+                $wpdb->terms,
+                $wpdb->term_taxonomy,
                 $taxonomy,
+                $wpdb->term_relationships,
                 // A table of its own: as "object_id IN (…)" one filter took seconds on a site with 20,000 posts.
             ) . $ids . ') yoolab ON yoolab.ID = tr.object_id ORDER BY t.name LIMIT ' . self::MAX_CHOICES,
         );
@@ -223,7 +227,9 @@ final class PostLists implements ListSource
 
         $choices = [];
         foreach ($rows ?: [] as $row) {
-            $choices[urldecode($row->slug)] = html_entity_decode($row->name, ENT_QUOTES, 'UTF-8');
+            if ($row instanceof \stdClass) {
+                $choices[urldecode(Typed::string($row->slug ?? null))] = html_entity_decode(Typed::string($row->name ?? null), ENT_QUOTES, 'UTF-8');
+            }
         }
 
         return $choices;
@@ -240,10 +246,5 @@ final class PostLists implements ListSource
         }
 
         return $this->types;
-    }
-
-    private static function int(mixed $value): int
-    {
-        return is_numeric($value) ? (int) $value : 0;
     }
 }

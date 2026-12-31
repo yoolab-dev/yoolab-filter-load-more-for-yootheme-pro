@@ -52,7 +52,7 @@ add_action('after_setup_theme', function () {
 
         // Directly, not through YOOtheme's 'filters': it would build WP objects of its own for typed parameters.
         $filtered = static fn(): bool => \FilterLoadMore\Request::current()->isFiltered();
-        add_filter('wp_robots', static fn(array $robots): array => \FilterLoadMore\Guard::run('robots', static fn(): array => $filtered() ? wp_robots_no_robots($robots) : $robots, $robots));
+        add_filter('wp_robots', static fn(array $robots): array => \FilterLoadMore\Guard::run('robots', static fn(): array => $filtered() ? array_merge($robots, wp_robots_no_robots([])) : $robots, $robots));
         add_filter('wp_headers', static fn(array $headers): array => \FilterLoadMore\Guard::run('headers', static fn(): array => $filtered() ? ['X-Robots-Tag' => 'noindex, follow'] + $headers : $headers, $headers));
     } catch (\Throwable $e) {
         // A damaged installation: the site goes on without the plugin. No class of ours can be relied on here.
