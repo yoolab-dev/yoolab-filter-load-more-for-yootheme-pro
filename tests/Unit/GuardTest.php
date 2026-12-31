@@ -27,3 +27,16 @@ it('returns the fallback and logs one line', function (Closure $fault, string $c
     'a type error' => [fn() => (fn(int $n): int => $n)('x'), TypeError::class],
     'a message that is not UTF-8, longer than the limit' => [fn() => throw new LogicException(str_repeat("\xff\n", 400)), LogicException::class],
 ]);
+
+it('writes a line that a program can read: the first 300 characters of the message, addresses as they are', function () {
+    $message = 'https://example.org/' . str_repeat('é', 200);
+    Guard::log('list', new RuntimeException($message));
+    $line = (string) file_get_contents($this->log);
+
+    expect($line)->toContain('filterloadmore {"event":"failed"')->toContain('"https://example.org/');
+    expect(json_decode(substr($line, (int) strpos($line, '{')), true)['message'])->toBe(substr($message, 0, 300));
+});
+
+it('has nothing to give back after a fault unless told', function () {
+    expect(Guard::run('list', fn() => throw new RuntimeException('x')))->toBeNull();
+});

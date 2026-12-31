@@ -81,6 +81,7 @@ For developers: after each change the page fires `yoolab:list` on `document`, wi
 composer install && npm ci  # npm: the type checker and axe-core, nothing of it is shipped
 composer check              # pint, PHPStan level 10 (PHP 8.4), TypeScript check of the script, Pest and Node unit tests
 bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
+composer mutate             # do the unit tests notice a wrong core? About a minute, see below
 tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips); two more on the newest PHP
 tests/e2e/run.sh            # pages, a visitor, the keyboard and axe-core, the editor, injected faults, expensive addresses;
                             # PHP must report nothing about the plugin
@@ -91,5 +92,16 @@ tests/e2e/upgrade.sh        # published release -> this one -> a later one, thro
 `build/` holds the entry files. How to run the checks against real sites: [`tests/e2e/README.md`](tests/e2e/README.md).
 
 ## Licence
+- **PHPStan** reads the CMSs' own code: WordPress from `php-stubs/wordpress-stubs`, Joomla's libraries of every line it still
+  maintains through `bin/joomla-source.sh`, one run per line. Only YOOtheme's signatures are written by hand (`stubs/`).
+- **A deprecation or a notice fails the unit tests**, on every PHP; CI also runs them on the newest one.
+- **Mutation testing:** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a call
+  is removed) and runs the unit tests against each of some 780 changes. A run below the minimum in `tests/mutation/settings`
+  fails: a change came without a test that would notice it going wrong. How to read it, and which changes are known to stay:
+  [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and in CI in its own job.
+- **At a release:** the WordPress version of `php-stubs/wordpress-stubs`, and the version and checksum of each Joomla line at the
+  top of `bin/joomla-source.sh`. That script, the mutation runner and the tests of the update notice are the same files in every
+  Yoolab plugin, generated from one source.
+
 
 MIT, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

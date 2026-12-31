@@ -41,3 +41,54 @@ it('offers choices only for its own kinds', function () {
         ->and(state(9, 3)->choices('author'))->toBe([])
         ->and((new ListState('events', ['tag' => ListState::ONE]))->choices('tag'))->toBe([]);
 });
+
+it('asks the site for the choices of a kind once', function () {
+    $asked = [];
+    $state = new ListState('events', ['tag' => ListState::ANY]);
+    $state->loaded(9, 3, function (string $kind) use (&$asked): array {
+        $asked[] = $kind;
+
+        return ['a' => 'A'];
+    });
+    $state->choices('tag');
+    $state->choices('tag');
+    $state->choices('author'); // no filter of this list: not a question the address can make us ask
+
+    expect($asked)->toBe(['tag']);
+});
+
+it('is new and empty until its items were queried', function () {
+    $state = new ListState('events');
+
+    expect($state->page)->toBe(1)->and($state->limit)->toBe(1)->and($state->total)->toBeNull()->and($state->paged)->toBeFalse()->and($state->modes)->toBe([])
+        ->and($state->pages())->toBe(0)->and($state->shown())->toBe(0)->and($state->isFiltered())->toBeFalse();
+});
+
+it('counts a list without items as empty, not as unknown', function () {
+    expect(state(-2, 3)->total)->toBe(0)->and(state(0, 3)->shown())->toBe(0);
+});
+
+it('is not filtered by a kind without a choice', function () {
+    $state = state(9, 3);
+    $state->chosen = ['tag' => [], 'category' => []];
+    expect($state->isFiltered())->toBeFalse();
+    $state->chosen = ['tag' => [], 'category' => ['x']];
+    expect($state->isFiltered())->toBeTrue();
+});
+
+it('takes one choice out and keeps the order of the others', function () {
+    $state = state(9, 3);
+    $state->chosen = ['category' => ['x'], 'tag' => ['a', 'b', 'c']];
+
+    expect($state->toggle('tag', 'a'))->toBe(['tag' => ['b', 'c'], 'category' => ['x']])
+        ->and($state->toggle('author', '7'))->toBe(['author' => ['7'], 'category' => ['x'], 'tag' => ['a', 'b', 'c']]) // a kind nobody set up: one at a time
+        ->and($state->limitsFor('author'))->toBe($state->chosen);
+});
+
+it('looks for further choices of "any" without the ones already chosen', function () {
+    $state = new ListState('events', ['tag' => ListState::ANY, 'category' => ListState::ALL]);
+    $state->chosen = ['tag' => ['a'], 'category' => ['x'], 'year' => ['2026']];
+
+    expect($state->limitsFor('tag'))->toBe(['category' => ['x'], 'year' => ['2026']])->and($state->limitsFor('category'))->toBe($state->chosen)
+        ->and($state->limitsFor('year'))->toBe(['tag' => ['a'], 'category' => ['x']]);
+});
