@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Upgrade test on the lab's sites, the way a site owner does it:
-#   1. the published release FROM is installed and a page filters its list;
+#   1. the published release FROM is installed and a page filters its list; the zip in dist/ is refused while the CMS
+#      says it is one patch older than the minimum of its line, and the installer says what is needed;
 #   2. the zip in dist/ is installed over it: still active, layouts untouched, same page, new code running;
 #   3. a made-up later version is offered by the update file and installed by the CMS's own updater, and a
 #      package that does not match its checksum is refused.
@@ -8,22 +9,40 @@
 # github.com, Joomla through the update address in its database. Not covered: GitHub's own redirects.
 #
 # Usage: bin/build.sh all <version> && VERSION=<version> tests/e2e/upgrade.sh [wordpress|joomla|joomla54|all]
-#   The pages are those of pages.py, which runs first where they are missing. FROM=0.2.0 (default) · needs gh to download that release
+#   The pages are those of pages.py, which runs first where they are missing. FROM=0.3.0 (default) · needs gh to download that release
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
 [[ "$sites" != all ]] || sites="wordpress joomla joomla54"
+for site in $sites; do [[ "$site" =~ ^(wordpress|joomla|joomla54)$ ]] || { echo "upgrade: wordpress, joomla, joomla54 or all, not '$site'" >&2; exit 2; }; done
+declare -A below=([wordpress]=7.1.9 [joomla]=6.2.1 [joomla54]=5.4.11) # one patch below the minimum of the site's own line
+declare -A refusal=( # what the installer answers there: what the site runs and what is needed
+    [wordpress]='Your WordPress version is 7.1.9, however the uploaded plugin requires 7.2'
+    [joomla]='needs Joomla 6.2.2 or newer (this site runs 6.2.1)'
+    [joomla54]='needs Joomla 5.4.12 or newer (this site runs 5.4.11)'
+)
 version="${VERSION:-0.0.0-dev}"
-from="${FROM:-0.2.0}"
+from="${FROM:-0.3.0}"
 later=9.9.9
 repo=yoolab-dev/yoolab-filter-load-more-for-yootheme-pro
 work="$(mktemp -d)"
 fake=wp-content/mu-plugins/yoolab-filter-github.php
+older() { # <site> <1|0>: the CMS says it runs a version below the plugin's minimum, or its own again
+    local file=wp-includes/version.php edit="s/^\\\$wp_version = .*/\\\$wp_version = '${below[$1]}';/"
+    [[ "$1" == wordpress ]] || { file=libraries/src/Version.php edit="s/PATCH_VERSION = .*;/PATCH_VERSION = ${below[$1]##*.};/"; }
+    if [[ "$2" == 1 ]]; then
+        compose exec -T "$1" sh -c "cp -p $file /tmp/filterloadmore-version && sed -i \"$edit\" $file"
+    else
+        compose exec -T "$1" sh -c "[ ! -f /tmp/filterloadmore-version ] || { cp -p /tmp/filterloadmore-version $file && rm /tmp/filterloadmore-version; }"
+    fi
+}
 # shellcheck disable=SC2329 # called by the trap
 cleanup() {
-    compose exec -T wordpress sh -c "rm -rf release-test $fake" || true
-    for site in joomla joomla54; do compose exec -T "$site" rm -rf release-test || true; done
+    for site in $sites; do
+        older "$site" 0 || true
+        compose exec -T "$site" sh -c "rm -rf release-test $fake" || true
+    done
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
@@ -67,7 +86,8 @@ joomla_update() { # <site>: Extensions → Update, as an administrator; prints t
 }
 
 for site in $sites; do
-    kind="$([[ $site == wordpress ]] && echo wordpress || echo joomla)"
+    kind="$(cms "$site")"
+    runs "$site"
     works "$site" || python3 -I "$here/pages.py" "$site" "$version" >/dev/null
     # A clean start: uninstalled, so nothing of an earlier run counts as kept.
     before="$(layouts "$site")"
@@ -87,6 +107,14 @@ for site in $sites; do
     sleep 3
     check "$site $from installed" [ "$(installed "$site")" = "$from active" ]
     check "$site $from filters" works "$site"
+
+    # Refused on one patch below the minimum, accepted right after on the site's real version: same zip, same installer.
+    older "$site" 1
+    install_zip "$site" "$root/dist/$slug-$kind-$version.zip" || true
+    older "$site" 0
+    said="$(tr -s '[:space:]' ' ' <<<"$said")" # the Joomla CLI breaks its lines
+    check "$site on ${below[$site]}, below the minimum: the installer says what it runs and what is needed (${said:0:300})" has "$said" "${refusal[$site]}"
+    check "$site on ${below[$site]}: $version is refused, $from stays" [ "$(installed "$site")" = "$from active" ]
 
     since="$(log_mark "$site")"
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip"

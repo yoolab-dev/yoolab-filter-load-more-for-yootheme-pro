@@ -1,6 +1,7 @@
 """Installs the built package on a lab site, seeds 28 items and compares real pages with the result computed from the seed.
 
-Usage: python3 -I tests/e2e/pages.py <wordpress|joomla|joomla54> [version]     Replaces all posts/articles of that lab site.
+Usage: python3 -I tests/e2e/pages.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85> [version]
+Replaces all posts/articles of that lab site.
 """
 import base64, html, json, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -9,8 +10,9 @@ site = sys.argv[1]
 version = sys.argv[2] if len(sys.argv) > 2 else "0.0.0-dev"
 root = Path(__file__).resolve().parents[2]
 slug = "yoolab-filter-load-more-for-yootheme-pro"
-wordpress = site == "wordpress"
-port = {"wordpress": 8840, "joomla": 8841, "joomla54": 8842}[site]
+wordpress = site.startswith("wordpress")
+port = {"wordpress": 8840, "joomla": 8841, "joomla54": 8842, "wordpress-php86": 8843, "joomla-php85": 8844}[site]
+DATABASE = {"wordpress": "wordpress", "joomla": "joomla6", "joomla54": "joomla54", "wordpress-php86": "wordpress86", "joomla-php85": "joomla85"}[site]
 base = f"http://localhost:{port}"
 package = root / "dist" / f"{slug}-{'wordpress' if wordpress else 'joomla'}-{version}.zip"
 if not package.is_file():
@@ -159,7 +161,6 @@ wp_cache_flush(); echo 'IDS', json_encode($out);
 
 def seed_joomla():
     prefix = dc("php", "-r", 'include "configuration.php"; echo (new JConfig)->dbprefix;')
-    database = {"joomla": "joomla6", "joomla54": "joomla54"}[site]
     dc("sh", "-c", "cat > /var/www/html/tmp/plugin.zip", data=package.read_bytes(), user="www-data")
     dc("php", "cli/joomla.php", "extension:install", "--path=tmp/plugin.zip", "-n", user="www-data")
     text = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
@@ -186,7 +187,7 @@ def seed_joomla():
     for n, (name, l) in enumerate(pages.items(), 1):
         article(n, name, 2, f"<!-- {json.dumps(l)} -->")
     q.append("DELETE FROM #__modules_menu WHERE moduleid = 901; DELETE FROM #__modules WHERE id = 901;")  # left by an interrupted run
-    dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", database, data="\n".join(q).replace("#__", prefix).encode(), service="db")
+    dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", DATABASE, data="\n".join(q).replace("#__", prefix).encode(), service="db")
     return {name: {"option": "com_content", "view": "article", "id": n, "catid": 2} for n, name in enumerate(pages, 1)}
 
 
@@ -417,7 +418,7 @@ echo 'URLS', json_encode(['taxonomy-category' => get_term_link('club', 'category
 
 def sql(statements):
     prefix = dc("php", "-r", 'include "configuration.php"; echo (new JConfig)->dbprefix;')
-    return dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", "-N", {"joomla": "joomla6", "joomla54": "joomla54"}[site],
+    return dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", "-N", DATABASE,
               data=statements.replace("#__", prefix).encode(), service="db")
 
 

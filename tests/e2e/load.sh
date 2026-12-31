@@ -3,16 +3,17 @@
 # million tag entries. Each answer must come within LIMIT seconds (best of two). Removes what it added.
 # 0.1.0 fails here: more than two minutes on Joomla, 2.6 s on WordPress.
 #
-# Usage: [LIMIT=2] tests/e2e/load.sh <wordpress|joomla|joomla54>   (after pages.py)
+# Usage: [LIMIT=2] tests/e2e/load.sh <site>   (after pages.py)
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 site="$1"
+[[ -n "${base[$site]:-}" ]] || { echo "load: unknown site '$site' ($all_sites)" >&2; exit 2; }
 limit="${LIMIT:-2}"
 
 clean() {
-    if [[ "$site" == wordpress ]]; then
-        sql wordpress "DELETE r FROM #__term_relationships r JOIN #__posts p ON p.ID = r.object_id WHERE p.post_name LIKE 'bulk-%';
+    if [[ "$site" == wordpress* ]]; then
+        sql "$site" "DELETE r FROM #__term_relationships r JOIN #__posts p ON p.ID = r.object_id WHERE p.post_name LIKE 'bulk-%';
             DELETE r FROM #__term_relationships r JOIN #__term_taxonomy x USING (term_taxonomy_id) JOIN #__terms t USING (term_id) WHERE t.slug LIKE 'bulk-%';
             DELETE FROM #__posts WHERE post_name LIKE 'bulk-%'; DELETE t, x FROM #__terms t JOIN #__term_taxonomy x USING (term_id) WHERE t.slug LIKE 'bulk-%';"
     else
@@ -21,8 +22,8 @@ clean() {
 }
 trap clean EXIT
 clean
-if [[ "$site" == wordpress ]]; then
-    sql wordpress <<'SQL' >/dev/null
+if [[ "$site" == wordpress* ]]; then
+    sql "$site" <<'SQL' >/dev/null
 INSERT INTO #__posts (post_author, post_date, post_date_gmt, post_modified, post_modified_gmt, post_title, post_name, post_status, post_type, post_content, post_excerpt, to_ping, pinged, post_content_filtered)
     SELECT 1, NOW() - INTERVAL seq MINUTE, NOW() - INTERVAL seq MINUTE, NOW(), NOW(), CONCAT('Bulk ', seq), CONCAT('bulk-', seq), 'publish', 'post', 'x', '', '', '', '' FROM seq_1_to_20000;
 INSERT INTO #__terms (name, slug) SELECT CONCAT('Bulk ', seq), CONCAT('bulk-', seq) FROM seq_1_to_220;
