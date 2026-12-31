@@ -11,8 +11,13 @@ async page => {
   // The builder lays a link over the label of each element, so Playwright's own click calls the label covered.
   const press = async locator => {
     await locator.waitFor();
-    await page.waitForTimeout(800); // the panel slides in
-    const box = await locator.boundingBox();
+    let box, calm = 0;
+    while (calm < 5) { // the panel slides in: press where it came to rest
+      await page.waitForTimeout(100);
+      const now = await locator.boundingBox();
+      calm = now && JSON.stringify(now) === JSON.stringify(box) ? calm + 1 : 0;
+      box = now;
+    }
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   const builder = async () => {
@@ -32,6 +37,11 @@ async page => {
   const preview = page.frameLocator('iframe').last();
   const choice = text => preview.locator('a[data-yoolab-go]').filter({ hasText: text }); // the demo widgets have links with these names too
   const heading = text => page.getByRole('heading', { name: text, exact: true }).filter({ visible: true });
+  // Which of these names no visible select has. YOOtheme's own selects have none.
+  const missing = async names => {
+    const found = await page.locator('select:visible').evaluateAll(all => all.map(e => e.getAttribute('aria-label')));
+    return names.filter(name => !found.includes(name)).join();
+  };
   const kind = page.locator('select:visible').filter({ hasText: /categor/i }).first();
 
   // A new site greets the first visit to the editor with a "What's New" window.
@@ -41,11 +51,18 @@ async page => {
     await news.waitFor({ state: 'hidden' });
   });
 
+  // WordPress puts the focus into the user field 200 ms after the page was read, and text typed then lands in the wrong
+  // field: fill until both fields hold their text. Then wait for the form to be gone, not for a quiet network: WebKit
+  // calls the page loaded before the redirect.
   await page.goto(login.url);
-  await page.locator(login.user).fill('admin');
-  await page.locator(login.password).fill('yootheme-local-123');
+  for (let tries = 0; tries < 30; tries++) {
+    await page.locator(login.user).fill('admin');
+    await page.locator(login.password).fill('yootheme-local-123');
+    if ((await page.locator(login.user).inputValue()) === 'admin' && (await page.locator(login.password).inputValue()) === 'yootheme-local-123') break;
+    await page.waitForTimeout(100);
+  }
   await page.locator(login.submit).click();
-  await page.waitForLoadState('networkidle');
+  await page.locator(login.user).waitFor({ state: 'detached', timeout: 30000 });
 
   await builder();
   await preview.getByText('Set the List ID').first().waitFor();
@@ -57,6 +74,7 @@ async page => {
   await page.locator('input[type=text]:visible, input:not([type]):visible').first().fill('events');
   const kinds = await kind.locator('option').allTextContents();
   check('kinds of this site on offer', kinds.length >= 3 && /tag/i.test(kinds.join()), kinds);
+  check('our selects have a name for a screen reader', await missing(['Filter by', 'Choices', 'Style']) === '', await missing(['Filter by', 'Choices', 'Style']));
   await kind.selectOption({ label: kinds.find(k => /categor/i.test(k)) });
   await choice('Club').waitFor();
   check('live preview shows the choices', await choice('Events').count() === 1);
@@ -77,6 +95,7 @@ async page => {
   await orders.first().selectOption({ label: 'Alphabetical' });
   await then.nth(1).waitFor();
   await page.locator('select:visible').filter({ hasText: 'Descending' }).nth(1).selectOption({ label: 'Descending' });
+  check('the sort fields have a name too', await missing(['Then by', 'Direction']) === '', await missing(['Then by', 'Direction']));
   await page.waitForTimeout(2500);
   await save();
   main = await publicMain();

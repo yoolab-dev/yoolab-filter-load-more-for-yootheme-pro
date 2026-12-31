@@ -8,7 +8,9 @@ defined('_JEXEC') or exit;
 
 use FilterLoadMore\Guard;
 use FilterLoadMore\Request;
+use FilterLoadMore\Typed;
 use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Application\SiteApplication;
 use Joomla\CMS\Helper\ModuleHelper;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\Priority;
@@ -21,6 +23,7 @@ final class FilterLoadMore extends CMSPlugin implements SubscriberInterface
     /** False while the plugin's files are incomplete (an interrupted update): then every handler stays out. */
     private bool $ready = false;
 
+    /** @return array<string, string|array{string, int}> */
     public static function getSubscribedEvents(): array
     {
         // YOOtheme boots on this event at Priority::HIGH. Site and administrator: the editor runs in the latter.
@@ -50,22 +53,19 @@ final class FilterLoadMore extends CMSPlugin implements SubscriberInterface
         }
 
         $app = $this->getApplication();
-        if ($app instanceof CMSApplication && $app->isClient('site')) {
+        if ($app instanceof SiteApplication) {
             Guard::run('address', fn() => $this->announce($app));
         }
     }
 
     /** Tells Joomla's cache and search engines what our parameters mean. */
-    private function announce(CMSApplication $app): void
+    private function announce(SiteApplication $app): void
     {
         $request = Request::current();
 
         // Joomla's view cache builds its key from known parameters only: without this, page 2 would be served page 1.
-        $known = $app->registeredurlparams ?? new \stdClass();
-        foreach ($request->names() as $name) {
-            $known->$name = 'STRING';
-        }
-        $app->registeredurlparams = $known;
+        // Nobody may have set it yet, whatever Joomla's own comment says.
+        $app->registeredurlparams = (object) array_merge((array) $app->registeredurlparams, array_fill_keys($request->names(), 'STRING'));
 
         // A header, so that it does not matter which extension writes the page's robots tag.
         if ($request->isFiltered()) {
@@ -85,7 +85,7 @@ final class FilterLoadMore extends CMSPlugin implements SubscriberInterface
         }
         Guard::run('module cache', static function () use ($app): void {
             foreach (ModuleHelper::getModuleList() as $module) {
-                if (str_contains((string) $module->content, '"filterloadmore_')) {
+                if (is_object($module) && str_contains(Typed::string($module->content ?? null), '"filterloadmore_')) {
                     $app->set('caching', 1);
 
                     return;

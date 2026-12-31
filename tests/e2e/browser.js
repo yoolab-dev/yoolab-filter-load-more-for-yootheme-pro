@@ -48,7 +48,7 @@ async page => {
   check('a jump to an anchor does not load anything', await same() && (await status()).startsWith('3 of 10'), await status());
 
   // The only way to an empty list is a hand-made address.
-  await page.evaluate(() => { const a = [...document.querySelectorAll('a[data-yoolab-go]')].find(l => l.textContent === 'Even'); const u = new URL(a.href); u.searchParams.set([...u.searchParams.keys()].find(k => /tag$/.test(k)), location.port === '8840' ? '日本' : '203'); a.href = u; });
+  await page.evaluate(() => { const a = [...document.querySelectorAll('a[data-yoolab-go]')].find(l => l.textContent === 'Even'); const u = new URL(a.href); u.searchParams.set([...u.searchParams.keys()].find(k => /tag$/.test(k)), /^884[03]$/.test(location.port) ? '日本' : '203'); a.href = u; });
   await list(() => link('Even').click());
   check('no results: text, no items, a way back', await status() === 'Nothing found.' && (await items()).length === 0 && await link('Clear').count() === 1, await status());
   await list(() => link('Clear').click());
@@ -84,11 +84,17 @@ async page => {
 
   await open('animated');
   await list(() => link('Load more').click());
-  await page.waitForTimeout(1500);
-  const cards = await page.evaluate(async () => {
+  // The last items come in when they are on the screen. Not looked at after a fixed time: a busy machine is still moving them then.
+  await page.evaluate(() => document.querySelector('#events .uk-grid, #events[uk-grid]').children[11]?.scrollIntoView());
+  await page.waitForFunction(() => {
     const cells = [...document.querySelector('#events .uk-grid, #events[uk-grid]').children];
-    cells.at(-1).scrollIntoView();
-    await new Promise(r => setTimeout(r, 1500));
+    const now = JSON.stringify(cells.map(c => { const b = c.getBoundingClientRect(); return [b.left, b.top, b.height, getComputedStyle(c).opacity]; }));
+    const calm = window.lastCards === now && !cells.some(c => [c, ...c.querySelectorAll('*')].some(e => getComputedStyle(e).opacity === '0' || getComputedStyle(e).visibility === 'hidden'));
+    window.lastCards = now;
+    return calm;
+  }, null, { polling: 300, timeout: 15000 }).catch(() => {}); // the check says what was wrong
+  const cards = await page.evaluate(() => {
+    const cells = [...document.querySelector('#events .uk-grid, #events[uk-grid]').children];
     const boxes = cells.map(c => c.getBoundingClientRect());
     const overlap = boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
     const hidden = cells.filter(c => [c, ...c.querySelectorAll('*')].some(e => getComputedStyle(e).opacity === '0' || getComputedStyle(e).visibility === 'hidden')).length;
@@ -119,7 +125,7 @@ async page => {
   if (pages.author) { // WordPress: the same with a link that an author wrote and an answer that runs a script when read as a page
     await open('author');
     await page.locator('a', { hasText: 'Read on' }).click();
-    await page.waitForTimeout(1500);
+    await page.waitForURL(/rest_route/); // the script would change the address too, and stay on this HTML page
     const author = await page.evaluate(() => [window.pwned === true, document.contentType]);
     check("an author's link opens like any link", !author[0] && author[1] === 'application/json' && !fetched.some(url => url.includes('rest_route')), [author, fetched]);
   }

@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-31
+
+### Changed
+
+- **WordPress 7.2 or newer is required** (it was 6.7): only the newest WordPress version is supported from now on. A site
+  below it keeps the version it has and gets no more updates of this plugin, security fixes included, until WordPress is
+  updated. Joomla (5.4.12 on Joomla 5, 6.2.2 on Joomla 6) and PHP 8.4 stay.
+- **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
+  offered it and then refused by the installer.
+- When the database refuses a query of the plugin, visitors see YOOtheme's own list; it could show no items. The failure is
+  written to the PHP error log.
+- Development: the code is checked against WordPress's and Joomla's own code, on both Joomla lines. `composer mutate` puts some
+  780 small faults into the core and the update notice, one at a time, and fails when the tests notice fewer than 90 % of
+  them. The browser checks run on two more sites on the newest PHP, and use the keyboard and axe-core with and without the
+  plugin. Nothing changes on your site.
+
+### Fixed
+
+- **The select fields of our elements have a name for a screen reader** in YOOtheme's editor: *Filter by*, *Choices*, *Style*,
+  *Type*, *Size* and the two *Then by* rows with their *Direction*. A screen reader said "combo box" only.
+- **Keyboard:** *Load more* puts the focus on the first new item, which could be outside the window when the button is above a
+  long list: the page now follows. With the mouse it stays where it is, as before.
+- **Keyboard:** the browser's *Back* button lost the focus, so the next Tab started at the top of the page. It stays on the
+  filter that was used.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed

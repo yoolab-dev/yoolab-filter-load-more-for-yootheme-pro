@@ -6,6 +6,7 @@ namespace FilterLoadMore\Joomla;
 
 use FilterLoadMore\Guard;
 use FilterLoadMore\OrderFields;
+use FilterLoadMore\Typed;
 use Joomla\Database\DatabaseQuery;
 use Joomla\Database\ParameterType;
 use YOOtheme\Builder\Source;
@@ -54,7 +55,7 @@ final class ArticleOrder
                     ->bind(":yoolabField{$i}", $fields[$i][0], ParameterType::INTEGER);
                 $query->order("yoolab{$i}.value {$direction}");
             } else {
-                $query->order($query->quoteName($field === 'front' ? 'fp.ordering' : "a.{$field}") . " {$direction}");
+                $query->order(Typed::string($query->quoteName($field === 'front' ? 'fp.ordering' : "a.{$field}")) . " {$direction}");
             }
         }
     }

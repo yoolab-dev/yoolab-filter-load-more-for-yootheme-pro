@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { TRACKING, isOurs, load } from '../../modules/filterloadmore/assets/lists.js';
+import { TRACKING, focus, focusControl, isOurs, load } from '../../modules/filterloadmore/assets/lists.js';
 
 const SITE = 'https://example.org';
 const ours = (to, from) => isOurs(new URL(to, SITE), new URL(from, SITE));
@@ -48,6 +48,7 @@ test('another path or site is not ours', () => {
 const real = { fetch: globalThis.fetch };
 afterEach(() => {
   globalThis.fetch = real.fetch;
+  delete globalThis.document;
   delete globalThis.location;
   delete globalThis.DOMParser;
 });
@@ -87,4 +88,73 @@ test('an answer from another path or site, and an error, are refused', async () 
   await assert.rejects(answer('/news/', { url: '/wp-login.php' }));
   await assert.rejects(answer('/news/', { url: 'https://evil.example/news/' }));
   await assert.rejects(answer('/news/', { status: 500 }));
+});
+
+/** An element that keeps what was done to it. `keyboard`: the browser shows the focus, as it does for who uses the keyboard. */
+function element({ tag = 'div', keyboard = false, inner = null, key, id, links = [] } = {}) {
+  const done = [];
+  return {
+    done, dataset: { yoolabKey: key, yoolabList: id },
+    matches: (selector) => (selector === ':focus-visible' ? keyboard : selector.split(', ').includes(tag)),
+    querySelector: () => inner, querySelectorAll: () => links,
+    focus: (options) => done.push(['focus', options]),
+    scrollIntoView: (options) => done.push(['scroll', options]),
+  };
+}
+const FOCUS = ['focus', { preventScroll: true }];
+const SCROLL = ['scroll', { block: 'nearest' }];
+
+test('an added item is shown again when UIkit has laid it out, if it still has the focus', (t) => {
+  const frames = [];
+  globalThis.requestAnimationFrame = (run) => frames.push(run);
+  t.after(() => delete globalThis.requestAnimationFrame);
+  const options = { tag: 'a', keyboard: true };
+  const link = element(options);
+  link.matches = (selector) => (selector === ':focus-visible' ? options.keyboard : selector.split(', ').includes('a'));
+  focus(link, true);
+  assert.deepEqual(link.done, [FOCUS, SCROLL]);
+  frames.shift()();
+  assert.equal(link.done.length, 2);
+  frames.shift()();
+  assert.deepEqual(link.done, [FOCUS, SCROLL, SCROLL]);
+
+  focus(link, true);
+  options.keyboard = false; // the visitor went on
+  frames.shift()();
+  frames.shift()();
+  assert.deepEqual(link.done, [FOCUS, SCROLL, SCROLL, FOCUS, SCROLL]);
+});
+
+test('with the keyboard, the page follows the focus', () => {
+  const link = element({ tag: 'a', keyboard: true });
+  focus(link);
+  assert.deepEqual(link.done, [FOCUS, SCROLL]);
+
+  const inner = element({ tag: 'a', keyboard: true });
+  const item = element({ inner });
+  focus(item);
+  assert.deepEqual([inner.done, item.done, item.tabIndex], [[FOCUS, SCROLL], [], undefined]);
+});
+
+test('with the mouse, the page stays where it is', () => {
+  const item = element();
+  focus(item);
+  assert.deepEqual([item.done, item.tabIndex], [[FOCUS], -1]);
+});
+
+test('nothing to put the focus on: nothing happens', () => {
+  assert.equal(focus(undefined), undefined);
+});
+
+test('the focus goes to the link with the same key in the same control, or to the control', () => {
+  const [first, second] = [element({ tag: 'a', key: 'tag:a' }), element({ tag: 'a', key: 'tag:b' })];
+  const twin = element({ tag: 'a', key: 'tag:b' });
+  const other = element({ id: 'events', links: [twin] });
+  const own = element({ id: 'events', links: [first, second] });
+  globalThis.document = { querySelectorAll: () => [element({ id: 'second' }), other, own] };
+
+  focusControl('events', 1, 'tag:b');
+  assert.deepEqual([first.done, second.done, own.done, other.done, twin.done], [[], [FOCUS], [], [], []]);
+  focusControl('events', 1, 'reset');
+  assert.deepEqual([second.done, own.done], [[FOCUS], [FOCUS]]);
 });

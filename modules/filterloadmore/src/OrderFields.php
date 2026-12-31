@@ -10,7 +10,7 @@ final class OrderFields
     private const SLOTS = ['yoolab_order_2', 'yoolab_order_3'];
 
     /**
-     * Arguments and editor fields for a source.
+     * Arguments and editor fields for a source. The editor gives a select no name of its own: a screen reader needs the label again.
      *
      * @param list<array<string, string>> $options YOOtheme's own order options of that source
      * @param int|null $position place among the source's fields, for sources that sort them
@@ -29,8 +29,8 @@ final class OrderFields
                 'width' => '1-2',
                 'show' => $show,
                 'fields' => [
-                    $slot => ['label' => 'Then by', 'type' => 'select', 'options' => [['value' => '', 'text' => 'None'], ...$options]],
-                    "{$slot}_direction" => ['label' => 'Direction', 'type' => 'select', 'options' => ['Ascending' => 'ASC', 'Descending' => 'DESC']],
+                    $slot => ['label' => 'Then by', 'type' => 'select', 'options' => [['value' => '', 'text' => 'None'], ...$options], 'attrs' => ['aria-label' => 'Then by']],
+                    "{$slot}_direction" => ['label' => 'Direction', 'type' => 'select', 'options' => ['Ascending' => 'ASC', 'Descending' => 'DESC'], 'attrs' => ['aria-label' => 'Direction']],
                 ],
             ] + ($position === null ? [] : ['@order' => $position + $i]);
             $show = "{$slot} && order != 'rand'";

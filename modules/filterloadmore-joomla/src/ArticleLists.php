@@ -7,6 +7,7 @@ namespace FilterLoadMore\Joomla;
 use FilterLoadMore\ListSource;
 use FilterLoadMore\ListState;
 use FilterLoadMore\OrderFields;
+use FilterLoadMore\Typed;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseQuery;
@@ -51,7 +52,7 @@ final class ArticleLists implements ListSource
         $query = $this->db->createQuery()->select('id')->from($kind === self::TAG ? '#__tags' : '#__categories')
             ->where('published = 1')->whereIn('id', array_values($ids))->whereIn('access', self::levels());
 
-        return array_map(strval(...), array_values(array_intersect($ids, array_map(self::int(...), $this->db->setQuery($query)->loadColumn()))));
+        return array_map(strval(...), array_values(array_intersect($ids, array_map(Typed::int(...), Typed::rows($this->db->setQuery($query)->loadColumn())))));
     }
 
     /**
@@ -71,17 +72,17 @@ final class ArticleLists implements ListSource
 
         // Let YOOtheme build its complete query, then only add to a copy of it.
         $model->getItems(['limit' => 1, 'offset' => 0] + $args);
-        $query = $this->db->getQuery();
+        $query = $this->lastQuery();
         if (!$query instanceof DatabaseQuery || !str_contains((string) $query, '#__content AS a')) {
             return null; // another plugin's model asked for something else last
         }
         $query = clone $query;
         ArticleOrder::apply($query, $fields);
 
-        $limit = max(1, self::int($args['limit'] ?? 10));
-        $start = max(0, self::int($args['offset'] ?? 0));
+        $limit = max(1, Typed::int($args['limit'] ?? 10));
+        $start = max(0, Typed::int($args['offset'] ?? 0));
         if ($list === null) {
-            $items = $this->db->setQuery($query->setLimit($limit, $start))->loadObjectList();
+            $items = Typed::rows($this->db->setQuery($query->setLimit($limit, $start))->loadObjectList());
         } else {
             $base = clone $query;
             $this->filter($query, $list->chosen, $list->modes);
@@ -91,18 +92,31 @@ final class ArticleLists implements ListSource
                 $query->order('a.id DESC'); // equal articles must not change places between two pages
             }
             $count = (clone $query)->clear('select')->clear('order')->select('COUNT(*)')->setLimit(0, 0);
-            $total = self::int($this->db->setQuery($count)->loadResult()) - $start;
-            $items = $this->db->setQuery($query->setLimit($limit, $start + ($list->page - 1) * $limit))->loadObjectList();
+            $total = Typed::int($this->db->setQuery($count)->loadResult()) - $start;
+            $items = Typed::rows($this->db->setQuery($query->setLimit($limit, $start + ($list->page - 1) * $limit))->loadObjectList());
             // Last: until here a fault leaves a list that our elements do not know.
             $list->loaded($total, $limit, fn(string $kind): array => $this->choices($kind, $list, clone $base));
         }
 
+        $items = array_values(array_filter($items, is_object(...)));
+
         return empty($args['order_reverse']) ? $items : array_reverse($items);
     }
 
-    private static function int(mixed $value): int
+    /** The query that was run last. Joomla promises an object, but before the first query there is none. */
+    private function lastQuery(): mixed
     {
-        return is_numeric($value) ? (int) $value : 0;
+        return $this->db->getQuery();
+    }
+
+    /**
+     * Binds the ids and returns their names in the query, separated by commas.
+     *
+     * @param list<int> $ids
+     */
+    private static function bound(DatabaseQuery $query, array $ids): string
+    {
+        return implode(',', array_map(Typed::string(...), $query->bindArray($ids)));
     }
 
     /**
@@ -113,7 +127,7 @@ final class ArticleLists implements ListSource
     {
         $categories = array_map(intval(...), $chosen[self::CATEGORY] ?? []);
         if ($categories !== []) { // an article has one category, so it can only match any of the chosen ones
-            $query->andWhere('a.catid IN (' . implode(',', $query->bindArray($categories)) . ')');
+            $query->andWhere('a.catid IN (' . self::bound($query, $categories) . ')');
         }
 
         $tags = array_map(intval(...), $chosen[self::TAG] ?? []);
@@ -121,7 +135,7 @@ final class ArticleLists implements ListSource
             // One subquery that stands on its own, also when all tags are required: one per tag, or a lookup per article, keeps
             // the database busy for minutes on a large site, because Joomla's tag map has no index by article alone.
             $tagged = $this->db->createQuery()->select('content_item_id')->from('#__contentitem_tag_map')
-                ->where("type_alias = 'com_content.article'")->where('tag_id IN (' . implode(',', $query->bindArray($tags)) . ')');
+                ->where("type_alias = 'com_content.article'")->where('tag_id IN (' . self::bound($query, $tags) . ')');
             if (count($tags) > 1 && ($modes[self::TAG] ?? '') === ListState::ALL) {
                 $tagged->group('content_item_id')->having('COUNT(DISTINCT tag_id) = ' . count($tags));
             }
@@ -153,15 +167,15 @@ final class ArticleLists implements ListSource
         } else {
             return [];
         }
-        $visible = 'yoolabKind.published = 1 AND yoolabKind.access IN (' . implode(',', $query->bindArray(self::levels())) . ')';
+        $visible = 'yoolabKind.published = 1 AND yoolabKind.access IN (' . self::bound($query, self::levels()) . ')';
         $kind === self::TAG ? $query->where($visible) : $query->andWhere($visible);
 
-        return $this->db->setQuery($query->setLimit(self::MAX_CHOICES, 0))->loadAssocList('id', 'title');
+        return array_map(Typed::string(...), Typed::rows($this->db->setQuery($query->setLimit(self::MAX_CHOICES, 0))->loadAssocList('id', 'title')));
     }
 
     /** @return list<int> */
     private static function levels(): array
     {
-        return array_values(array_unique(array_map(intval(...), Factory::getApplication()->getIdentity()?->getAuthorisedViewLevels() ?? [1])));
+        return array_values(array_unique(array_map(Typed::int(...), Factory::getApplication()->getIdentity()?->getAuthorisedViewLevels() ?? [1])));
     }
 }

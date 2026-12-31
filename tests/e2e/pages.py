@@ -1,16 +1,18 @@
 """Installs the built package on a lab site, seeds 28 items and compares real pages with the result computed from the seed.
 
-Usage: python3 -I tests/e2e/pages.py <wordpress|joomla|joomla54> [version]     Replaces all posts/articles of that lab site.
+Usage: python3 -I tests/e2e/pages.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85> [version]
+Replaces all posts/articles of that lab site.
 """
-import base64, html, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, html, json, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 site = sys.argv[1]
 version = sys.argv[2] if len(sys.argv) > 2 else "0.0.0-dev"
 root = Path(__file__).resolve().parents[2]
 slug = "yoolab-filter-load-more-for-yootheme-pro"
-wordpress = site == "wordpress"
-port = {"wordpress": 8840, "joomla": 8841, "joomla54": 8842}[site]
+wordpress = site.startswith("wordpress")
+port = {"wordpress": 8840, "joomla": 8841, "joomla54": 8842, "wordpress-php86": 8843, "joomla-php85": 8844}[site]
+DATABASE = {"wordpress": "wordpress", "joomla": "joomla6", "joomla54": "joomla54", "wordpress-php86": "wordpress86", "joomla-php85": "joomla85"}[site]
 base = f"http://localhost:{port}"
 package = root / "dist" / f"{slug}-{'wordpress' if wordpress else 'joomla'}-{version}.zip"
 if not package.is_file():
@@ -102,6 +104,24 @@ lightbox["props"] |= {"lightbox": True}
 lightbox["children"][0]["props"] = {"image": "images/none.png"}
 lightbox["children"][0]["source"]["props"]["link"] = {"name": "title", "filters": {"before": "images/", "after": ".png"}}  # UIkit counts equal links once
 pages["lightbox"] = layout(lightbox, more(), status())
+# For a11y.e2e.js: every control, a list with a link in each item, and the same UIkit components as an author writes them, which
+# show what the theme's own colours are.
+MEASURE = ('<div id="measure"><ul class="uk-subnav uk-subnav-pill"><li class="uk-active"><a href="#measure">Pill, chosen</a></li><li><a href="#measure">Pill</a></li></ul>'
+    '<ul class="uk-tab"><li class="uk-active"><a href="#measure">Tab, chosen</a></li><li><a href="#measure">Tab</a></li></ul>'
+    '<ul class="uk-pagination"><li><a href="#measure">Page</a></li><li class="uk-active"><span>Page, this one</span></li><li class="uk-disabled"><span>Gap</span></li></ul>'
+    '<p><a class="uk-button uk-button-default" href="#measure">Button</a></p></div>')
+
+
+def linked(**arguments):
+    list_ = lst(**arguments)
+    list_["props"] |= {"title_link": True, "link_text": ""}
+    list_["children"][0]["source"]["props"]["link"] = {"name": "link"}
+    return list_
+
+
+measure = {"type": "text", "props": {"content": MEASURE}}
+pages["a11y"] = layout(flt(CAT), flt(TAG, "all", style="tab"), status(), linked(), more(), measure)
+pages["a11y-numbers"] = layout(linked(limit=2), more(variant="numbers", label="Pages of events"), status(), measure)
 # For editor.js: a new filter that is not set up yet, and a source on an element of its own.
 pages["editor"] = layout(flt("", id_=""), status(), lst(), {"type": "headline", "props": {"title_element": "h3"}, "source": {"query": {"name": QUERY, "arguments": {
     "limit": 4, "order": HITS, "order_direction": "DESC"} | ({} if wordpress else {"catid": ["101", "102", "103"]})}, "props": {"content": {"name": "title"}}}})
@@ -159,7 +179,6 @@ wp_cache_flush(); echo 'IDS', json_encode($out);
 
 def seed_joomla():
     prefix = dc("php", "-r", 'include "configuration.php"; echo (new JConfig)->dbprefix;')
-    database = {"joomla": "joomla6", "joomla54": "joomla54"}[site]
     dc("sh", "-c", "cat > /var/www/html/tmp/plugin.zip", data=package.read_bytes(), user="www-data")
     dc("php", "cli/joomla.php", "extension:install", "--path=tmp/plugin.zip", "-n", user="www-data")
     text = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
@@ -186,14 +205,15 @@ def seed_joomla():
     for n, (name, l) in enumerate(pages.items(), 1):
         article(n, name, 2, f"<!-- {json.dumps(l)} -->")
     q.append("DELETE FROM #__modules_menu WHERE moduleid = 901; DELETE FROM #__modules WHERE id = 901;")  # left by an interrupted run
-    dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", database, data="\n".join(q).replace("#__", prefix).encode(), service="db")
+    dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", DATABASE, data="\n".join(q).replace("#__", prefix).encode(), service="db")
     return {name: {"option": "com_content", "view": "article", "id": n, "catid": 2} for n, name in enumerate(pages, 1)}
 
 
 def joomla_cache(mode):
     """0 = off, 1 = conservative, 2 = progressive."""
     dc("sed", "-i", f"s/\\$caching = .*/\\$caching = {mode};/", "configuration.php")
-    time.sleep(3)  # OPcache looks at the file every two seconds
+    # PHP takes up to two seconds to see the change, a restarted web server none.
+    subprocess.run(["bash", "-c", 'source "$1"; look_at_files "$2" usual', "sh", root / "tests/e2e/lib.sh", site], check=True)
     dc("php", "cli/joomla.php", "cache:clean", "-n", user="www-data")
 
 
@@ -416,7 +436,7 @@ echo 'URLS', json_encode(['taxonomy-category' => get_term_link('club', 'category
 
 def sql(statements):
     prefix = dc("php", "-r", 'include "configuration.php"; echo (new JConfig)->dbprefix;')
-    return dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", "-N", {"joomla": "joomla6", "joomla54": "joomla54"}[site],
+    return dc("mariadb", "-uroot", "-plab-local", "--default-character-set=utf8mb4", "-N", DATABASE,
               data=statements.replace("#__", prefix).encode(), service="db")
 
 

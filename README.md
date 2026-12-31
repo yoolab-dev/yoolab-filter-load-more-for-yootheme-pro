@@ -19,7 +19,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | | Minimum |
 |---|---|
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) |
-| WordPress | 6.7 |
+| WordPress | 7.2 |
 | Joomla | 5.4.12 or 6.2.2 |
 | PHP | 8.4 |
 
@@ -70,7 +70,8 @@ sees no notice.
 - **Not supported yet:** the archive's own list in a template (YOOtheme has its own pagination for it), related items,
   users, terms, and sources of other plugins.
 - **Without the plugin** the list shows its first page, sorted by YOOtheme's own Order. Uninstalling leaves nothing in the
-  database but the elements in your layouts.
+  database but the elements in your layouts. With the site's debug mode on, YOOtheme refuses settings it does not know: a list
+  with a **Then by** is then empty while the plugin is off.
 
 For developers: after each change the page fires `yoolab:list` on `document`, with `detail.id` and `detail.action`
 (`append` or `replace`).
@@ -78,16 +79,29 @@ For developers: after each change the page fires `yoolab:list` on `document`, wi
 ## Development
 
 ```bash
-composer install && npm ci  # npm: only the type checker, nothing of it is shipped
+composer install && npm ci  # npm: the type checker and axe-core, nothing of it is shipped
 composer check              # pint, PHPStan level 10 (PHP 8.4), TypeScript check of the script, Pest and Node unit tests
+composer mutate             # do the unit tests notice a wrong core? About a minute, see below
 bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
-tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips)
-tests/e2e/run.sh            # pages and browser checks, injected faults, expensive addresses
+tests/e2e/lab/setup.sh      # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips); two more on the newest PHP
+tests/e2e/run.sh            # pages, a visitor, the keyboard and axe-core, the editor, injected faults, expensive addresses;
+                            # PHP must report nothing about the plugin
 tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater
 ```
 
 `modules/filterloadmore` is the core without CMS calls; `-wordpress` and `-joomla` add the choices to each CMS's query;
 `build/` holds the entry files. How to run the checks against real sites: [`tests/e2e/README.md`](tests/e2e/README.md).
+
+- **PHPStan** reads the CMSs' own code: WordPress from `php-stubs/wordpress-stubs`, Joomla's libraries of every line it still
+  maintains through `bin/joomla-source.sh`, one run per line. Only YOOtheme's signatures are written by hand (`stubs/`).
+- **A deprecation or a notice fails the unit tests**, on every PHP; CI also runs them on the newest one.
+- **Mutation testing:** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a call
+  is removed) and runs the unit tests against each of some 780 changes. A run below the minimum in `tests/mutation/settings`
+  fails: a change came without a test that would notice it going wrong. How to read it, and which changes are known to stay:
+  [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and in CI in its own job.
+- **At a release:** the WordPress version of `php-stubs/wordpress-stubs`, and the version and checksum of each Joomla line at the
+  top of `bin/joomla-source.sh`. That script, the mutation runner and the tests of the update notice are the same files in every
+  Yoolab plugin, generated from one source.
 
 ## Licence
 
