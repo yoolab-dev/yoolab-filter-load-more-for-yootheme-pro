@@ -9,7 +9,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 site="${1:-}"
 [[ -n "$site" && -n "${base[$site]:-}" ]] || { echo "stress: wordpress, joomla or joomla54" >&2; exit 2; }
-stress="${STRESS:-$HOME/.claude/skills/yootheme-plugin-repo/scripts/stress.sh}"
+stress="${STRESS:?set STRESS to the load test script}"
 [[ -x "$stress" ]] || { echo "stress: $stress not found; set STRESS" >&2; exit 2; }
 
 if [[ "${2:-}" =~ ^(0|1)$ ]]; then # off or on: called by the load script between its rounds
