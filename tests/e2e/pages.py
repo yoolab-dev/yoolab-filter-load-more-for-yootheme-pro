@@ -2,7 +2,7 @@
 
 Usage: python3 -I tests/e2e/pages.py <wordpress|joomla|joomla54> [version]     Replaces all posts/articles of that lab site.
 """
-import base64, html, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, html, json, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 site = sys.argv[1]
@@ -193,7 +193,8 @@ def seed_joomla():
 def joomla_cache(mode):
     """0 = off, 1 = conservative, 2 = progressive."""
     dc("sed", "-i", f"s/\\$caching = .*/\\$caching = {mode};/", "configuration.php")
-    time.sleep(3)  # OPcache looks at the file every two seconds
+    # PHP takes up to two seconds to see the change, a restarted web server none.
+    subprocess.run(["bash", "-c", 'source "$1"; look_at_files "$2" usual', "sh", root / "tests/e2e/lib.sh", site], check=True)
     dc("php", "cli/joomla.php", "cache:clean", "-n", user="www-data")
 
 

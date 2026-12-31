@@ -5,10 +5,11 @@ They need YOOtheme Pro (commercial), so they run on a developer's machine only, 
 ```bash
 bin/build.sh all 0.0.0-dev
 tests/e2e/lab/setup.sh     # WordPress :8840, Joomla 6 :8841, Joomla 5.4 :8842 (PHP 8.4), YOOtheme Pro from ../yootheme/
-tests/e2e/run.sh           # everything below except the stress and upgrade tests; BROWSER=firefox or webkit for another browser
+tests/e2e/run.sh           # everything below except the stress and upgrade tests, the three sites at the same time
 tests/e2e/upgrade.sh       # needs gh, to download the published release
 ```
 
+`BROWSER=firefox` or `webkit` runs `pages.py` and `browser.sh` only: the rest needs no browser, so Chrome's run covers it.
 Every run **replaces all posts and articles** of the lab sites.
 
 | Script | What it does |
@@ -22,6 +23,8 @@ Every run **replaces all posts and articles** of the lab sites.
 | `upgrade.sh [site]` | The published release, this build over it, then a made-up later one through the CMS's own updater; a changed zip is refused |
 
 `<site>` is `wordpress`, `joomla` or `joomla54`. The browser scripts use `playwright-cli` in a session of their own.
+A run in which Chrome lost a file of the lab to a change in this machine's network (`net::ERR_NETWORK_CHANGED`: a Docker
+container started or stopped) is void: `run.sh` says so and starts that site again. No other failure is repeated.
 
 **Gap to a real site:** no HTTPS, no CDN, WordPress cache plugins only by hand, no translation plugin, demo content only.
 

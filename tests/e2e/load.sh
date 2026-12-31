@@ -69,4 +69,4 @@ measure "ten tags, any" any "&yl_events_$kind=$ten"
 measure "ten tags and three categories, any" any "&yl_events_$kind=$ten&yl_events_category=$categories"
 measure "random order" random '&yl_events_page=5000'
 echo "$site: slowest answer ${worst}s"
-finish
+finish "$site load"
