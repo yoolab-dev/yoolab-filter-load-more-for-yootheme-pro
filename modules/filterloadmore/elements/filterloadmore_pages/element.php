@@ -38,10 +38,10 @@ return [
     ],
     'fields' => [
         'list' => ['label' => 'List ID', 'description' => 'The ID (Advanced tab) of the element that shows the list. Letters, digits and hyphens.'],
-        'variant' => ['label' => 'Type', 'type' => 'select', 'options' => ['Load more button' => 'more', 'Page numbers' => 'numbers'], 'description' => 'The Quantity of the list is the number of items per page.'],
+        'variant' => ['label' => 'Type', 'type' => 'select', 'attrs' => ['aria-label' => 'Type'], 'options' => ['Load more button' => 'more', 'Page numbers' => 'numbers'], 'description' => 'The Quantity of the list is the number of items per page.'],
         'button' => ['label' => 'Button', 'show' => "variant !== 'numbers'"],
-        'button_style' => ['label' => 'Style', 'type' => 'select', 'options' => ['Default' => 'default', 'Primary' => 'primary', 'Secondary' => 'secondary', 'Text' => 'text'], 'show' => "variant !== 'numbers'"],
-        'button_size' => ['label' => 'Size', 'type' => 'select', 'options' => ['Small' => 'small', 'Default' => '', 'Large' => 'large'], 'show' => "variant !== 'numbers' && button_style !== 'text'"],
+        'button_style' => ['label' => 'Style', 'type' => 'select', 'attrs' => ['aria-label' => 'Style'], 'options' => ['Default' => 'default', 'Primary' => 'primary', 'Secondary' => 'secondary', 'Text' => 'text'], 'show' => "variant !== 'numbers'"],
+        'button_size' => ['label' => 'Size', 'type' => 'select', 'attrs' => ['aria-label' => 'Size'], 'options' => ['Small' => 'small', 'Default' => '', 'Large' => 'large'], 'show' => "variant !== 'numbers' && button_style !== 'text'"],
         'label' => ['label' => 'Label', 'description' => 'Read by screen readers.', 'show' => "variant === 'numbers'"],
         'position' => '${builder.position}',
         'position_left' => '${builder.position_left}',

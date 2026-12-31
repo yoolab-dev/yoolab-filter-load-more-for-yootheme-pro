@@ -12,6 +12,11 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
   offered it and then refused by the installer.
 
+### Fixed
+
+- **The select fields of our elements have a name for a screen reader** in YOOtheme's editor: *Filter by*, *Choices*, *Style*,
+  *Type*, *Size* and the two *Then by* rows with their *Direction*. A screen reader said "combo box" only.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed
