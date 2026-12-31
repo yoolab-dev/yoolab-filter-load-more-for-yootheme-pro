@@ -118,14 +118,27 @@ function busy(id, on) {
     list.style.opacity = on ? '.5' : '';
 }
 
-/** @param {Element | undefined} el */
-function focus(el) {
+/** Puts the focus on the first link or button in an element, or on the element. @param {Element | undefined} el @param {boolean} added UIkit has yet to lay it out */
+export function focus(el, added = false) {
     if (!el) return;
     /** @type {HTMLElement | null} */
     const inner = el.matches('a, button') ? null : el.querySelector('a[href], button');
     const target = inner ?? /** @type {HTMLElement} */ (el);
     if (!inner && !el.matches('a, button')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
+    // The page stays where it is, but who works with the keyboard must see the focus: the item can be far below its control.
+    const show = () => { if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest' }); };
+    show();
+    // UIkit gives a new row of a grid its margin in the next frame, which can push the item out of the window again.
+    if (added) requestAnimationFrame(() => requestAnimationFrame(show));
+}
+
+/** The link that had the focus was replaced: the focus goes to its successor, or to the control. @param {string} id @param {number} index @param {string} key */
+export function focusControl(id, index, key) {
+    const now = controls(document, id)[index];
+    /** @type {NodeListOf<HTMLElement>} */
+    const links = now.querySelectorAll('[data-yoolab-key]');
+    focus([...links].find((el) => el.dataset.yoolabKey === key) ?? now);
 }
 
 /** @param {HTMLAnchorElement} link @param {HTMLElement} from its control */
@@ -140,18 +153,14 @@ async function follow(link, from) {
         if (go === 'append') {
             const first = appendItems(doc, id);
             swapControls(doc, id);
-            focus(first);
+            focus(first, true);
         } else {
             replaceList(doc, id);
             swapControls(doc, id);
             carry(url, id);
             history.pushState(history.state, '', url);
             current = here();
-            // The link was replaced: give the focus to its successor, or to the control.
-            const now = controls(document, id)[index];
-            /** @type {NodeListOf<HTMLElement>} */
-            const successors = now.querySelectorAll('[data-yoolab-key]');
-            focus([...successors].find((el) => el.dataset.yoolabKey === key) ?? now);
+            focusControl(id, index, key);
             const list = document.getElementById(id);
             if (key.startsWith('page:') && list && list.getBoundingClientRect().top < 0) list.scrollIntoView();
         }
@@ -185,8 +194,17 @@ function start() {
         current = here();
         try {
             const doc = await load(location.href, '');
-            for (const id of new Set(controls(document).map((el) => el.dataset.yoolabList ?? ''))) replaceList(doc, id);
+            const ids = [...new Set(controls(document).map((el) => el.dataset.yoolabList ?? ''))];
+            // Both the lists and the links of their controls are replaced, and the focus with them.
+            /** @type {HTMLAnchorElement | null} */
+            const link = document.activeElement?.closest(`${CONTROL} a[data-yoolab-go]`) ?? null;
+            const from = link && control(link);
+            const index = from ? controls(document, from.dataset.yoolabList).indexOf(from) : -1;
+            const inside = ids.find((id) => document.getElementById(id)?.contains(document.activeElement));
+            for (const id of ids) replaceList(doc, id);
             swapControls(doc);
+            if (link && from) focusControl(from.dataset.yoolabList ?? '', index, link.dataset.yoolabKey ?? '');
+            else if (inside !== undefined) focus(document.getElementById(inside) ?? undefined);
         } catch (error) {
             if (!aborted(error)) location.reload();
         }

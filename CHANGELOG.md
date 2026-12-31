@@ -16,6 +16,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - **The select fields of our elements have a name for a screen reader** in YOOtheme's editor: *Filter by*, *Choices*, *Style*,
   *Type*, *Size* and the two *Then by* rows with their *Direction*. A screen reader said "combo box" only.
+- **Keyboard:** *Load more* puts the focus on the first new item, which could be outside the window when the button is above a
+  long list: the page now follows. With the mouse it stays where it is, as before.
+- **Keyboard:** the browser's *Back* button lost the focus, so the next Tab started at the top of the page. It stays on the
+  filter that was used.
 
 ## [0.3.0] - 2026-12-30
 
