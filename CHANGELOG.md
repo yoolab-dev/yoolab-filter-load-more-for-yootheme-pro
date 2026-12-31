@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-31
 
 ### Changed
 
@@ -11,6 +11,12 @@ All notable changes to this project are documented here. Versions follow [Semant
   updated. Joomla (5.4.12 on Joomla 5, 6.2.2 on Joomla 6) and PHP 8.4 stay.
 - **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
   offered it and then refused by the installer.
+- When the database refuses a query of the plugin, visitors see YOOtheme's own list; it could show no items. The failure is
+  written to the PHP error log.
+- Development: the code is checked against WordPress's and Joomla's own code, on both Joomla lines. `composer mutate` puts some
+  780 small faults into the core and the update notice, one at a time, and fails when the tests notice fewer than 90 % of
+  them. The browser checks run on two more sites on the newest PHP, and use the keyboard and axe-core with and without the
+  plugin. Nothing changes on your site.
 
 ### Fixed
 
