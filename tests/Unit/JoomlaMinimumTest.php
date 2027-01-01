@@ -15,7 +15,7 @@ beforeEach(function () {
     $container = new Container();
     (require dirname(__DIR__, 2) . '/build/joomla/script.php')->register($container);
     $this->script = $container->services[InstallerScriptInterface::class];
-    Factory::$messages = [];
+    Factory::$messages = Factory::$loaded = [];
     // Joomla's own test: the pattern must match the start of the site's version (Updater\Adapter\ExtensionAdapter).
     $this->offered = function (string $file, string $joomla): bool {
         preg_match('/<targetplatform name="joomla" version="([^"]+)"/', (string) file_get_contents(dirname(__DIR__, 2) . '/bin/' . $file), $feed);
@@ -54,6 +54,11 @@ it('says it in the administrator\'s language', function (string $language, strin
     ['es-ES', 'Yoolab Filter &amp; Load More for YOOtheme Pro necesita Joomla 5.4.12 o posterior (este sitio usa %s). No se ha instalado nada.'],
     ['de-DE', 'Yoolab Filter &amp; Load More for YOOtheme Pro benötigt Joomla 5.4.12 oder neuer (diese Website verwendet %s). Es wurde nichts installiert.'],
 ]);
+
+it('loads its texts from the package itself: the console of Joomla looks beside it and would show their keys', function () {
+    $this->script->preflight('install', new InstallerAdapter());
+    expect(Factory::$loaded)->toBe([['plg_system_filterloadmore.sys', dirname(__DIR__, 2) . '/build/joomla']]);
+});
 
 it('never stands in the way of an uninstall', function () {
     expect($this->script->lacks(JVERSION))->not->toBeNull(); // this site would be refused
