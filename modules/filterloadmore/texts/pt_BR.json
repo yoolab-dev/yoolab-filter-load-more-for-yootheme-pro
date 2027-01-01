@@ -1,0 +1,11 @@
+{
+    "All": "Todos",
+    "Filter": "Filtro",
+    "Load more": "Carregar mais",
+    "Pages": "Páginas",
+    "Nothing matches your choice.": "Nenhum resultado para a sua escolha.",
+    "{shown} of {total}": "{shown} de {total}",
+    "Clear filters": "Limpar filtros",
+    "Set the List ID: the ID (Advanced tab) of the element that shows the list. Letters, digits and hyphens.": "Defina o ID da Lista: o ID (aba Avançado) do elemento que mostra a lista. Letras, números e hífens.",
+    "No list with the ID \"%s\" in this layout. It must be the parent element (a Grid, for example) of items that use Custom Posts or Custom Articles.": "Não há nenhuma lista com o ID \"%s\" neste layout. Ela precisa ser o elemento pai (um Grid, por exemplo) de itens que usam “Posts personalizados” ou “Artigos personalizados”."
+}

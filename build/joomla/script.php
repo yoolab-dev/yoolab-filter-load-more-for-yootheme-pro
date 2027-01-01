@@ -10,6 +10,7 @@ declare(strict_types=1);
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\CMS\Language\Text;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
 
@@ -48,7 +49,7 @@ return new class () implements ServiceProviderInterface {
                 // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
                 // code targets PHP 8.4 and would break every request on older PHP with a parse error.
                 if (PHP_VERSION_ID < 80400) {
-                    $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
+                    $problems[] = Text::sprintf('PLG_SYSTEM_FILTERLOADMORE_INSTALL_PHP', '8.4', PHP_VERSION);
                 }
                 $joomla = $this->lacks(JVERSION);
                 if ($joomla !== null) {
@@ -58,8 +59,9 @@ return new class () implements ServiceProviderInterface {
                     return true;
                 }
 
+                // Joomla has loaded the package's own language files (language/, .sys.ini) by now, English first.
                 Factory::getApplication()->enqueueMessage(
-                    htmlspecialchars('Yoolab Filter & Load More for YOOtheme Pro needs ' . implode(' and ', $problems) . '. Nothing was installed.', ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars(Text::sprintf('PLG_SYSTEM_FILTERLOADMORE_INSTALL_NEEDS', isset($problems[1]) ? Text::sprintf('PLG_SYSTEM_FILTERLOADMORE_INSTALL_BOTH', ...$problems) : $problems[0]), ENT_QUOTES, 'UTF-8'),
                     'error',
                 );
 
@@ -77,7 +79,7 @@ return new class () implements ServiceProviderInterface {
                 $oldest = min(array_keys(self::JOOMLA));
                 $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
 
-                return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
+                return $minimum !== null && version_compare($joomla, $minimum, '<') ? Text::sprintf('PLG_SYSTEM_FILTERLOADMORE_INSTALL_JOOMLA', $minimum, $joomla) : null;
             }
 
             public function postflight(string $type, InstallerAdapter $adapter): bool

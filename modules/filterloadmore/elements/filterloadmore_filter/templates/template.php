@@ -8,6 +8,7 @@
 
 use FilterLoadMore\Guard;
 use FilterLoadMore\Lists;
+use FilterLoadMore\Texts;
 use FilterLoadMore\View;
 
 use function YOOtheme\app;
@@ -23,7 +24,7 @@ if (!defined('ABSPATH')) {
 echo Guard::run('filter', function () use ($props, $attrs) {
     $list = app(Lists::class)->get($props['list'] ?? null);
     if ($list === null) {
-        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null)) : '';
+        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null, Texts::locale())) : '';
     }
 
     $kind = is_string($props['kind'] ?? null) ? $props['kind'] : '';
@@ -35,7 +36,7 @@ echo Guard::run('filter', function () use ($props, $attrs) {
     };
 
     $choices = $list->choices($kind);
-    $all = View::text($props['all'] ?? null);
+    $all = Texts::field($props['all'] ?? null, 'All', optional: true);
     if ($all !== '' && ($choices !== [] || $chosen !== [])) {
         $item('', $all, $chosen === [], app(Lists::class)->url($list, 1, [$kind => []]));
     }
@@ -44,7 +45,7 @@ echo Guard::run('filter', function () use ($props, $attrs) {
     }
 
     $el = $this->el('nav', [
-        'aria-label' => View::text($props['label'] ?? null, 'Filter'),
+        'aria-label' => Texts::field($props['label'] ?? null, 'Filter'),
         'data-yoolab-list' => $list->id,
     ]);
     $class = match ($props['style'] ?? '') {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\CMS\Language\Text;
 use Joomla\DI\Container;
 
 require_once dirname(__DIR__) . '/Support/JoomlaFakes.php';
@@ -39,6 +40,20 @@ it('installs nothing on a refused site, and tells the administrator why', functi
     expect($this->script->preflight($type, new InstallerAdapter()))->toBeFalse();
     expect(Factory::$messages)->toBe([['Yoolab Filter &amp; Load More for YOOtheme Pro needs Joomla 5.4.12 or newer (this site runs ' . JVERSION . '). Nothing was installed.', 'error']]);
 })->with(['install', 'update', 'discover_install']);
+
+it('says it in the administrator\'s language', function (string $language, string $message) {
+    Text::$language = $language;
+    try {
+        $this->script->preflight('install', new InstallerAdapter());
+    } finally {
+        Text::$language = 'en-GB';
+    }
+    expect(Factory::$messages)->toBe([[sprintf($message, JVERSION), 'error']]);
+})->with([
+    ['pt-BR', 'O Yoolab Filter &amp; Load More for YOOtheme Pro precisa de Joomla 5.4.12 ou mais recente (este site usa %s). Nada foi instalado.'],
+    ['es-ES', 'Yoolab Filter &amp; Load More for YOOtheme Pro necesita Joomla 5.4.12 o posterior (este sitio usa %s). No se ha instalado nada.'],
+    ['de-DE', 'Yoolab Filter &amp; Load More for YOOtheme Pro benötigt Joomla 5.4.12 oder neuer (diese Website verwendet %s). Es wurde nichts installiert.'],
+]);
 
 it('never stands in the way of an uninstall', function () {
     expect($this->script->lacks(JVERSION))->not->toBeNull(); // this site would be refused

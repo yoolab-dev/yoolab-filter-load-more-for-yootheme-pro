@@ -8,6 +8,7 @@
 
 use FilterLoadMore\Guard;
 use FilterLoadMore\Lists;
+use FilterLoadMore\Texts;
 use FilterLoadMore\View;
 
 use function YOOtheme\app;
@@ -23,13 +24,13 @@ if (!defined('ABSPATH')) {
 echo Guard::run('status', function () use ($props, $attrs) {
     $list = app(Lists::class)->get($props['list'] ?? null);
     if ($list === null) {
-        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null)) : '';
+        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null, Texts::locale())) : '';
     }
 
     $text = $list->shown() === 0
-        ? View::text($props['empty'] ?? null, 'Nothing matches your choice.')
-        : View::status(View::text($props['text'] ?? null, '{shown} of {total}'), $list);
-    $reset = View::text($props['reset'] ?? null);
+        ? Texts::field($props['empty'] ?? null, 'Nothing matches your choice.')
+        : View::status(Texts::field($props['text'] ?? null, '{shown} of {total}'), $list);
+    $reset = Texts::field($props['reset'] ?? null, 'Clear filters', optional: true);
     $link = $reset !== '' && ($list->isFiltered() || $list->shown() === 0 && $list->page > 1)
         ? ' ' . View::link(app(Lists::class)->resetUrl($list), $reset, 'replace', 'reset', ['class' => 'el-link'])
         : '';

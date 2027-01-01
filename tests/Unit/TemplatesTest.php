@@ -16,9 +16,9 @@ require_once dirname(__DIR__) . '/Support/lists.php';
  * @param array<string, mixed> $props
  * @param array<string, mixed> $attrs
  */
-function element(string $name, ?Lists $lists, array $props, array $attrs = [], bool $editor = false): string
+function element(string $name, ?Lists $lists, array $props, array $attrs = [], bool $editor = false, string $locale = ''): string
 {
-    $GLOBALS['yootheme_test'] = [Config::class => new Config(['app.isCustomizer' => $editor])] + ($lists === null ? [] : [Lists::class => $lists]);
+    $GLOBALS['yootheme_test'] = [Config::class => new Config(['app.isCustomizer' => $editor, 'locale.code' => $locale])] + ($lists === null ? [] : [Lists::class => $lists]);
     $file = dirname(__DIR__, 2) . "/modules/filterloadmore/elements/filterloadmore_{$name}/templates/template.php";
     ob_start();
     (function () use ($file, $props, $attrs): void {
@@ -155,3 +155,14 @@ it('prints nothing after a fault, and logs it', function (string $name) {
     expect(element($name, null, ['list' => 'events']))->toBe('')
         ->and((string) file_get_contents($this->log))->toContain("\"where\":\"{$name}\"");
 })->with(['filter', 'pages', 'status']);
+
+it('fills an empty field in the language of the page', function () {
+    $lists = lists([control('pages'), control('filter', ['kind' => 'tag'])], [], new SourceFake(30));
+
+    expect(element('pages', $lists, ['list' => 'events'], locale: 'de_DE'))->toContain('>Mehr laden</a>')
+        ->and(element('pages', $lists, ['list' => 'events', 'variant' => 'numbers'], locale: 'es_ES'))->toContain('aria-label="Páginas"')
+        ->and(element('filter', $lists, ['list' => 'events', 'kind' => 'tag'], locale: 'pt_BR'))->toContain('aria-label="Filtro"')
+        ->and(element('status', $lists, ['list' => 'events'], locale: 'de_DE'))->toContain('3 von 30')
+        ->and(element('status', lists([control('status')], [], new SourceFake(0)), ['list' => 'events'], locale: 'de_DE'))->toContain('Nichts entspricht Ihrer Auswahl.')
+        ->and(element('pages', $lists, ['list' => 'nothing'], editor: true, locale: 'es_ES'))->toContain('No hay ninguna lista con el ID «nothing»');
+});
