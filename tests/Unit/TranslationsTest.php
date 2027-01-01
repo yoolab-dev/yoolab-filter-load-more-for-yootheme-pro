@@ -101,6 +101,21 @@ it('answers in the language of the page, else in English', function () {
         ->and(View::hint('', 'pt-BR'))->toContain('Defina o ID da Lista');
 });
 
+it('prefers the exact region to another one of the same language', function (string $locale, string $expected) {
+    $dir = sys_get_temp_dir() . '/texts-' . bin2hex(random_bytes(4));
+    mkdir($dir);
+    touch("{$dir}/pt_BR.json");
+    touch("{$dir}/pt_PT.json");
+    $folder = str_repeat('../', 40) . ltrim($dir, '/'); // the folder is named from the module; ".." of the root is the root
+
+    try {
+        expect(basename((string) Translations::file($locale, $folder)))->toBe($expected);
+    } finally {
+        array_map(unlink(...), glob("{$dir}/*.json") ?: []);
+        rmdir($dir);
+    }
+})->with([['pt_PT', 'pt_PT.json'], ['pt-PT', 'pt_PT.json'], ['pt_BR', 'pt_BR.json'], ['pt_AO', 'pt_BR.json']]);
+
 it('stays English when a language file is damaged', function (string $region, string $content) {
     // A language of this process alone: the runs of the mutation test use one folder at the same time.
     $locale = 'q' . chr(97 + intdiv(getmypid(), 26) % 26) . chr(97 + getmypid() % 26) . "_{$region}";
