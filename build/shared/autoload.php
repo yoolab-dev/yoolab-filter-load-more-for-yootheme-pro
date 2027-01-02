@@ -32,7 +32,7 @@ spl_autoload_register(static function (string $class): void {
 // the page keeps YOOtheme's own list. Nothing of the plugin is registered before this has passed.
 (static function (): void {
     $cms = defined('ABSPATH') ? 'wordpress' : 'joomla';
-    $classes = ['Assets', 'Guard', 'ListSource', 'ListState', 'Lists', 'OrderFields', 'Request', 'Translations', 'Typed', 'View',
+    $classes = ['Assets', 'Guard', 'ListSource', 'ListState', 'Lists', 'OrderFields', 'Request', 'Texts', 'Translations', 'Typed', 'View',
         ...($cms === 'wordpress' ? ['Wordpress\\ListKinds', 'Wordpress\\PostLists', 'Wordpress\\PostOrder'] : ['Joomla\\ArticleLists', 'Joomla\\ArticleOrder', 'Joomla\\Articles', 'Joomla\\ListKinds'])];
     foreach ($classes as $name) {
         class_exists('FilterLoadMore\\' . $name) || interface_exists('FilterLoadMore\\' . $name) || throw new RuntimeException("Missing file: {$name}.php");

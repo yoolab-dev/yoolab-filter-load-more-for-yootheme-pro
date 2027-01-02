@@ -8,6 +8,7 @@
 
 use FilterLoadMore\Guard;
 use FilterLoadMore\Lists;
+use FilterLoadMore\Texts;
 use FilterLoadMore\View;
 
 use function YOOtheme\app;
@@ -23,7 +24,7 @@ if (!defined('ABSPATH')) {
 echo Guard::run('pages', function () use ($props, $attrs) {
     $list = app(Lists::class)->get($props['list'] ?? null);
     if ($list === null) {
-        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null)) : '';
+        return app(YOOtheme\Config::class)->get('app.isCustomizer') ? $this->el('div')($props, $attrs, View::hint($props['list'] ?? null, Texts::locale())) : '';
     }
 
     $numbers = ($props['variant'] ?? '') === 'numbers';
@@ -41,11 +42,11 @@ echo Guard::run('pages', function () use ($props, $attrs) {
     } elseif (!$numbers && $list->page < $list->pages()) {
         $style = in_array($props['button_style'] ?? '', ['primary', 'secondary', 'text'], true) ? $props['button_style'] : 'default';
         $size = $style !== 'text' && in_array($props['button_size'] ?? '', ['small', 'large'], true) ? " uk-button-{$props['button_size']}" : '';
-        $content = View::link(app(Lists::class)->url($list, $list->page + 1), View::text($props['button'] ?? null, 'Load more'), 'append', 'more', ['class' => "el-button uk-button uk-button-{$style}{$size}"]);
+        $content = View::link(app(Lists::class)->url($list, $list->page + 1), Texts::field($props['button'] ?? null, 'Load more'), 'append', 'more', ['class' => "el-button uk-button uk-button-{$style}{$size}"]);
     }
 
     $el = $this->el($numbers ? 'nav' : 'div', [
-        'aria-label' => $numbers ? View::text($props['label'] ?? null, 'Pages') : null,
+        'aria-label' => $numbers ? Texts::field($props['label'] ?? null, 'Pages') : null,
         'data-yoolab-list' => $list->id,
     ]);
 

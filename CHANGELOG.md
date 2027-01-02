@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Brazilian Portuguese, Spanish and German for visitors.** The texts you left as they were, *Load more*, *All*, *Clear filters*,
+  *{shown} of {total}*, *Nothing matches your choice.* and the names screen readers read, appear in the language of the page, in
+  elements already in your layouts too. They were English on every page. A text of your own stays as you wrote it. In the editor the
+  field keeps showing the English text. To keep the English on a page in one of these languages, write it a little differently.
+- The same three languages for the hints in the editor's preview, WordPress's notices, the description in the list of plugins and, on
+  Joomla, the description and the installer's messages. The elements' settings already had them.
+
+### Fixed
+
+- The description of *Type* names the list's *Quantity* field as YOOtheme Pro shows it in Portuguese, Spanish and German.
+
 ## [0.3.1] - 2026-12-31
 
 ### Changed

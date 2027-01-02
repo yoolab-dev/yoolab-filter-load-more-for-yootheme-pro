@@ -1,0 +1,23 @@
+# Yoolab Filter & Load More for YOOtheme Pro in German
+# This file is distributed under the MIT license, like the plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: Yoolab Filter & Load More for YOOtheme Pro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"Language: de_DE\n"
+
+#: yoolab-filter-load-more-for-yootheme-pro.php
+msgid "Yoolab Filter & Load More for YOOtheme Pro does nothing: YOOtheme Pro is not the active theme."
+msgstr "Yoolab Filter & Load More for YOOtheme Pro tut nichts: YOOtheme Pro ist nicht das aktive Theme."
+
+#: yoolab-filter-load-more-for-yootheme-pro.php
+msgid "Yoolab Filter & Load More could not start, so lists are shown without its filters and buttons. The PHP error log has the reason; installing the plugin again usually repairs it."
+msgstr "Yoolab Filter & Load More konnte nicht starten, deshalb erscheinen Listen ohne dessen Filter und Buttons. Der Grund steht im PHP-Fehlerprotokoll; meist hilft es, das Plugin erneut zu installieren."
+
+#. Description of the plugin
+#: yoolab-filter-load-more-for-yootheme-pro.php
+msgid "Filters, Load more and page numbers for YOOtheme Pro's own dynamic lists, and ordering by several fields. Not affiliated with YOOtheme GmbH."
+msgstr "Filter, „Mehr laden“ und Seitenzahlen für die dynamischen Listen von YOOtheme Pro sowie Sortierung nach mehreren Feldern. Keine Verbindung zur YOOtheme GmbH."

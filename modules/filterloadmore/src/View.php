@@ -82,11 +82,11 @@ final class View
     }
 
     /** Shown in the editor's preview only: an element without its list prints nothing on the site. */
-    public static function hint(mixed $id): string
+    public static function hint(mixed $id, string $locale = ''): string
     {
         $text = Request::id($id) === ''
-            ? 'Set the List ID: the ID (Advanced tab) of the element that shows the list. Letters, digits and hyphens.'
-            : 'No list with the ID "' . Request::id($id) . '" in this layout. It must be the parent element (a Grid, for example) of items that use Custom Posts or Custom Articles.';
+            ? Texts::get('Set the List ID: the ID (Advanced tab) of the element that shows the list. Letters, digits and hyphens.', $locale)
+            : sprintf(Texts::get('No list with the ID "%s" in this layout. It must be the parent element (a Grid, for example) of items that use Custom Posts or Custom Articles.', $locale), Request::id($id));
 
         return '<div class="uk-alert uk-alert-warning">' . self::escape($text) . '</div>';
     }

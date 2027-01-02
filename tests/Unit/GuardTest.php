@@ -21,7 +21,7 @@ it('returns the fallback and logs one line', function (Closure $fault, string $c
     expect(substr_count($line, "\n"))->toBe(1);
     $fields = json_decode(substr($line, (int) strpos($line, '{')), true);
     expect($fields)->toMatchArray(['event' => 'failed', 'level' => 'error', 'where' => 'page', 'error' => $class]);
-    expect($fields['at'])->toStartWith('GuardTest.php:');
+    expect($fields['at'])->toMatch('/^GuardTest\.php:[1-9]\d*$/');
 })->with([
     'an exception' => [fn() => throw new RuntimeException('database is gone'), RuntimeException::class],
     'a type error' => [fn() => (fn(int $n): int => $n)('x'), TypeError::class],

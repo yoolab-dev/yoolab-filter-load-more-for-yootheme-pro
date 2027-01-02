@@ -53,6 +53,9 @@ namespace Joomla\CMS {
         /** @var list<array{string, string}> */
         public static array $messages = [];
 
+        /** @var list<array{string, string}> the language files the script asked for, and where */
+        public static array $loaded = [];
+
         /** @var list<int|string>|null the visitor's access levels; null: Joomla does not know the visitor yet */
         public static ?array $levels = null;
 
@@ -62,6 +65,18 @@ namespace Joomla\CMS {
                 public function enqueueMessage(string $message, string $type = 'message'): void
                 {
                     Factory::$messages[] = [$message, $type];
+                }
+
+                public function getLanguage(): object
+                {
+                    return new class {
+                        public function load(string $extension, string $base): bool
+                        {
+                            Factory::$loaded[] = [$extension, $base];
+
+                            return true;
+                        }
+                    };
                 }
 
                 public function getIdentity(): ?object
@@ -78,6 +93,24 @@ namespace Joomla\CMS {
                     };
                 }
             };
+        }
+    }
+}
+
+namespace Joomla\CMS\Language {
+    /** Reads the package's own texts, as Joomla has by the time it runs the installer script. */
+    class Text
+    {
+        public static string $language = 'en-GB';
+
+        public static function _(string $key): string
+        {
+            return (string) parse_ini_file(dirname(__DIR__, 2) . '/build/joomla/language/' . self::$language . '/plg_system_filterloadmore.sys.ini', false, INI_SCANNER_RAW)[$key];
+        }
+
+        public static function sprintf(string $key, string ...$values): string
+        {
+            return vsprintf(self::_($key), $values);
         }
     }
 }
